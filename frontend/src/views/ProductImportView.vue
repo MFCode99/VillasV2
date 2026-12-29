@@ -199,6 +199,7 @@ onMounted(() => Promise.all([loadCatalogs(), loadHistory()]))
         <div v-if="preview.errors.length > 20" class="mt-2 font-weight-bold">E mais {{ preview.errors.length - 20 }} erros.</div>
       </v-alert>
       <v-alert v-if="preview.warnings.length" type="warning" variant="tonal" class="my-5" :text="`${preview.warnings.length} produtos não têm categoria definida.`" />
+      <v-alert v-if="preview.summary.sharedReferences" type="info" variant="tonal" class="my-5" :text="`${preview.summary.sharedReferences} referências já existem noutro catálogo. Serão criadas como produtos separados e os existentes não são alterados.`" />
       <v-alert v-if="preview.categories?.length" type="info" variant="tonal" class="my-5" :text="`${preview.categories.length} categorias ou subcategorias novas serão criadas automaticamente.`" />
 
       <v-card v-if="preview.sourceType === 'pdf'" class="pdf-ready-action pa-5 my-5" color="primary" variant="tonal">

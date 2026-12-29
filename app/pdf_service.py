@@ -14,7 +14,7 @@ from reportlab.lib.units import mm
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import BaseDocTemplate, Frame, KeepTogether, LongTable, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
-from .catalog import normalize_choice_text
+from .catalog import display_reference, normalize_choice_text
 from .pdf_layout import normalize_pdf_layout
 from .security import public_order_number
 
@@ -82,7 +82,7 @@ def _unit_decimal(value: Any) -> Decimal:
 
 
 def _display_ref(value: Any) -> str:
-    raw = str(value or '').strip()
+    raw = display_reference(str(value or ''))
     return REFERENCE_ALIASES.get(raw.casefold(), raw)
 
 

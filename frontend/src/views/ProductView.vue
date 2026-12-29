@@ -78,7 +78,7 @@ async function add() {
         <v-col cols="12" md="6"><v-img :src="product.imageUrl" height="480" class="product-image product-detail-image rounded-xl" :style="{ '--product-image-zoom': product.imageZoom || 1 }" contain /></v-col>
         <v-col cols="12" md="6" class="pa-6 pa-md-10">
           <div class="d-flex flex-wrap align-center ga-2 mb-2">
-            <div class="text-overline text-secondary font-weight-bold">{{ product.ref }} · {{ product.categoryParentLabel || product.categoryLabel }}</div>
+            <div class="text-overline text-secondary font-weight-bold">{{ $displayRef(product.ref) }} · {{ product.categoryParentLabel || product.categoryLabel }}</div>
             <v-chip v-if="product.brand" size="small" color="primary" variant="tonal">{{ product.brand }}</v-chip>
           </div>
           <h1 class="text-h3 font-weight-black mt-2 mb-3">{{ product.name }}</h1>

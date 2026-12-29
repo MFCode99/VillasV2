@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..admin_business import AdminOrderDraftService, AdminStatisticsService, WarningService
 from ..access_invites import accept_access_invite, create_access_invite, get_access_invite
-from ..catalog import CatalogService, normalize_qty_step, normalize_reference, normalize_season, split_csv_values, to_decimal
+from ..catalog import MAX_REFERENCE_LENGTH, REFERENCE_SCOPE_SEPARATOR, CatalogService, allocate_product_key, display_reference, find_catalog_product, normalize_qty_step, normalize_reference, normalize_season, split_csv_values, to_decimal
 from ..cloudflare_service import CloudflareService, CloudflareServiceError
 from ..cart_service import CartService
 from ..catalog_access import can_access_catalog, set_user_catalog_access, user_catalog_access
@@ -2341,6 +2341,15 @@ def _ensure_system_catalogs(db: Session) -> None:
     db.commit()
 
 
+def _new_product_key(db: Session, ref: str, catalog_slug: str) -> str:
+    if REFERENCE_SCOPE_SEPARATOR in ref:
+        raise HTTPException(status_code=400, detail='invalid_reference')
+    key = allocate_product_key(db, ref, catalog_slug)
+    if len(key) > MAX_REFERENCE_LENGTH:
+        raise HTTPException(status_code=400, detail='reference_too_long')
+    return key
+
+
 def _save_product_input(db: Session, payload: ProductInput, product: Product | None = None, *, commit: bool = True) -> Product:
     ref = normalize_reference(payload.ref)
     if not ref or not payload.name.strip() or not payload.product_type.strip():
@@ -2359,12 +2368,13 @@ def _save_product_input(db: Session, payload: ProductInput, product: Product | N
         raise HTTPException(status_code=409, detail='category_inactive')
     if payload.active and category is not None and category.parent is not None and not category.parent.active:
         raise HTTPException(status_code=409, detail='category_parent_inactive')
-    target = product or db.get(Product, ref)
-    if target is None:
-        target = Product(ref=ref)
-        db.add(target)
-    elif product is None:
+    same_reference = find_catalog_product(db, ref, catalog_slug)
+    if same_reference is not None and same_reference is not product:
         raise HTTPException(status_code=409, detail='ref_exists')
+    target = product
+    if target is None:
+        target = Product(ref=_new_product_key(db, ref, catalog_slug))
+        db.add(target)
     target.catalog_slug = catalog_slug
     target.name = payload.name.strip()
     target.product_type = payload.product_type.strip()
@@ -2467,11 +2477,6 @@ async def product_save_transaction(
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail='invalid_product_payload') from exc
 
-    prepared = None
-    if image is not None and image.filename:
-        raw_image = await image.read()
-        prepared = prepare_product_image(settings.media_root, payload.ref, raw_image)
-
     normalized_ref = normalize_reference(payload.ref)
     product = None
     if original_ref:
@@ -2480,6 +2485,13 @@ async def product_save_transaction(
             raise HTTPException(status_code=404, detail='product_not_found')
         if normalized_ref != product.ref:
             raise HTTPException(status_code=409, detail='ref_change_not_supported')
+
+    prepared = None
+    if image is not None and image.filename:
+        raw_image = await image.read()
+        # Images live in a folder per product key, so equal references never share files.
+        image_key = product.ref if product is not None else _new_product_key(db, normalized_ref, normalize_reference(payload.catalog_slug).casefold() or 'villas')
+        prepared = prepare_product_image(settings.media_root, image_key, raw_image)
 
     created_file = False
     absolute_path: Any = None
@@ -2532,6 +2544,7 @@ async def product_import_preview(
     errors = list(parsed['errors'])
     warnings: list[dict[str, Any]] = []
     new_categories: dict[str, CategoryInput] = {}
+    shared_references = 0
 
     def resolve_category(label: str, parent_slug: str | None = None) -> tuple[str | None, str]:
         key = import_match_key(label)
@@ -2566,7 +2579,9 @@ async def product_import_preview(
         except ValidationError as exc:
             errors.append({'row': source_row, 'ref': row.get('ref', ''), 'messages': ['Dados inválidos nesta linha']})
             continue
-        existing = db.get(Product, normalize_reference(payload.ref))
+        existing = find_catalog_product(db, payload.ref, catalog_slug)
+        if existing is None and db.get(Product, normalize_reference(payload.ref)) is not None:
+            shared_references += 1
         preview_rows.append({
             'sourceRow': source_row,
             'status': 'update' if existing else 'create',
@@ -2588,6 +2603,7 @@ async def product_import_preview(
             'update': sum(row['status'] == 'update' for row in preview_rows),
             'errors': len(errors),
             'warnings': len(warnings),
+            'sharedReferences': shared_references,
         },
     })
 
@@ -2609,14 +2625,13 @@ def product_import_commit(payload: ProductImportCommitInput, request: Request, d
                 created_categories.append(category_input.slug)
         db.flush()
         for row in payload.rows:
-            ref = normalize_reference(row.ref)
-            existing = db.get(Product, ref)
+            existing = find_catalog_product(db, row.ref, normalize_reference(row.catalog_slug).casefold() or 'villas')
             if existing is not None and not payload.update_existing:
                 skipped += 1
                 continue
             before = _product_import_state(existing)
             saved = _save_product_input(db, row, existing, commit=False)
-            changes.append({'ref': ref, 'before': before, 'after': _product_import_state(saved)})
+            changes.append({'ref': saved.ref, 'before': before, 'after': _product_import_state(saved)})
             if existing is None:
                 created += 1
             else:
@@ -2704,6 +2719,11 @@ def product_import_rollback(batch_id: int, request: Request, db: Session = Depen
     return _json({'ok': True, 'batch': _product_import_batch_json(batch), **summary})
 
 
+def _catalog_products_by_reference(db: Session, catalog_slug: str) -> dict[str, Product]:
+    products = db.scalars(select(Product).where(Product.catalog_slug == catalog_slug)).all()
+    return {display_reference(product.ref): product for product in products}
+
+
 @router.post('/admin/import/products/pdf-images/preview')
 async def product_pdf_images_preview(
     request: Request,
@@ -2717,13 +2737,11 @@ async def product_pdf_images_preview(
     if db.get(Catalog, catalog_slug) is None:
         raise HTTPException(status_code=400, detail='catalog_not_found')
     rows, issues = parse_pdf_product_images(await file.read())
-    refs = [row.ref for row in rows]
-    products = list(db.scalars(select(Product).where(Product.ref.in_(refs))).all()) if refs else []
-    product_map = {product.ref: product for product in products}
+    product_map = _catalog_products_by_reference(db, catalog_slug) if rows else {}
     result = []
     for row in rows:
         product = product_map.get(row.ref)
-        matched = bool(product is not None and product.catalog_slug == catalog_slug)
+        matched = product is not None
         result.append({
             'ref': row.ref,
             'page': row.page,
@@ -2761,9 +2779,7 @@ async def product_pdf_images_commit(
     rows, issues = parse_pdf_product_images(await file.read())
     if issues:
         raise HTTPException(status_code=400, detail={'code': 'pdf_image_mapping_uncertain', 'issues': issues})
-    refs = [row.ref for row in rows]
-    products = list(db.scalars(select(Product).where(Product.ref.in_(refs), Product.catalog_slug == catalog_slug)).all()) if refs else []
-    product_map = {product.ref: product for product in products}
+    product_map = _catalog_products_by_reference(db, catalog_slug) if rows else {}
     updated = 0
     skipped = 0
     missing = 0

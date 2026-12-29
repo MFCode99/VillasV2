@@ -84,14 +84,14 @@ watch([() => props.modelValue, () => props.product], ([open, product]) => { if (
   <v-dialog :model-value="modelValue" max-width="980" scrollable @update:model-value="emit('update:modelValue', $event)">
     <v-card v-if="product" class="product-edit-card">
       <v-card-title class="edit-header">
-        <div><div class="text-caption text-medium-emphasis">{{ product.ref }}</div><strong>Editar produto</strong></div>
+        <div><div class="text-caption text-medium-emphasis">{{ $displayRef(product.ref) }}</div><strong>Editar produto</strong></div>
         <v-btn icon="mdi-close" variant="text" aria-label="Fechar edição" @click="close" />
       </v-card-title>
       <v-divider />
       <v-card-text class="pa-6">
         <v-row density="compact">
           <v-col cols="12" md="4"><v-select v-model="form.catalog_slug" label="Catálogo" :items="catalogOptions" disabled /></v-col>
-          <v-col cols="12" md="3"><v-text-field v-model="form.ref" label="Referência" disabled /></v-col>
+          <v-col cols="12" md="3"><v-text-field :model-value="$displayRef(form.ref)" label="Referência" disabled /></v-col>
           <v-col cols="12" md="5"><v-text-field v-model="form.name" label="Nome" /></v-col>
           <v-col cols="12" md="6"><v-text-field v-model="form.product_type" label="Tipo" /></v-col>
           <v-col cols="12" md="6"><v-select v-model="form.category_slug" clearable label="Categoria / subcategoria" :items="categoryOptions" /></v-col>

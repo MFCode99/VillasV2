@@ -304,7 +304,7 @@ onBeforeUnmount(() => {
         <v-col cols="12" lg="8">
           <v-card class="soft-card">
             <v-card-title class="pa-5">Produtos</v-card-title>
-            <v-table><thead><tr><th>Produto</th><th>Variante</th><th>Qtd.</th><th class="text-right">Total</th></tr></thead><tbody><tr v-for="item in data.order.items" :key="item.id"><td><b>{{ item.name }}</b><div class="text-caption">{{ item.ref }}</div></td><td>{{ [item.color,item.size].filter(Boolean).join(' · ') || '—' }}</td><td>{{ item.quantity }}</td><td class="text-right font-weight-bold">{{ money(item.lineTotal) }}</td></tr></tbody></v-table>
+            <v-table><thead><tr><th>Produto</th><th>Variante</th><th>Qtd.</th><th class="text-right">Total</th></tr></thead><tbody><tr v-for="item in data.order.items" :key="item.id"><td><b>{{ item.name }}</b><div class="text-caption">{{ $displayRef(item.ref) }}</div></td><td>{{ [item.color,item.size].filter(Boolean).join(' · ') || '—' }}</td><td>{{ item.quantity }}</td><td class="text-right font-weight-bold">{{ money(item.lineTotal) }}</td></tr></tbody></v-table>
             <v-divider /><div class="d-flex justify-end pa-5 text-h6">Total: <b class="ml-3">{{ money(data.order.total) }}</b></div>
           </v-card>
         </v-col>

@@ -290,7 +290,7 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
             </div>
           </div>
           <v-card-text class="d-flex flex-column flex-grow-1">
-            <div class="d-flex align-center justify-space-between ga-2 mb-1"><div class="text-caption text-medium-emphasis">{{ product.ref }} · {{ product.categoryLabel }}</div><v-chip v-if="product.brand" size="x-small" variant="tonal" color="primary">{{ product.brand }}</v-chip></div>
+            <div class="d-flex align-center justify-space-between ga-2 mb-1"><div class="text-caption text-medium-emphasis">{{ $displayRef(product.ref) }} · {{ product.categoryLabel }}</div><v-chip v-if="product.brand" size="x-small" variant="tonal" color="primary">{{ product.brand }}</v-chip></div>
             <router-link :to="productPath(product)" class="catalog-product-name text-subtitle-1 font-weight-bold mt-1">{{ product.name }}</router-link>
             <div class="d-flex justify-space-between align-end mt-3 mb-3">
               <v-chip v-if="!isInterpilhas" size="small" variant="tonal" :prepend-icon="seasonMeta(product.season).icon">{{ seasonMeta(product.season).label }}</v-chip>
@@ -335,7 +335,7 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
         <div v-if="activeCart.items.length" class="catalog-cart-lines">
           <div v-for="item in activeCart.items.slice(0, 5)" :key="item.id" class="catalog-cart-line">
             <v-avatar rounded="lg" size="44" color="grey-lighten-3"><v-img v-if="item.image_path" :src="`/media/${item.image_path}`" cover /><v-icon v-else size="20">mdi-package-variant</v-icon></v-avatar>
-            <div><b>{{ item.name }}</b><small>{{ item.quantity }} un. · {{ item.ref }}</small></div>
+            <div><b>{{ item.name }}</b><small>{{ item.quantity }} un. · {{ $displayRef(item.ref) }}</small></div>
           </div>
           <div v-if="activeCart.items.length > 5" class="text-caption text-medium-emphasis">+ {{ activeCart.items.length - 5 }} artigos no carrinho</div>
         </div>

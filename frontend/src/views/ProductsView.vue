@@ -156,7 +156,7 @@ onMounted(load)
           <th class="text-center cursor-pointer" @click="sortBy('active')">Ativo <v-icon size="14">{{ sortKey === 'active' ? (sortDesc ? 'mdi-arrow-down' : 'mdi-arrow-up') : 'mdi-swap-vertical' }}</v-icon></th><th></th>
         </tr></thead>
         <tbody><tr v-for="product in products" :key="product.ref" :class="{ 'opacity-60': !product.active || !product.categoryActive }">
-          <td><div class="d-flex align-center ga-3"><v-avatar rounded="lg" color="grey-lighten-3"><v-img v-if="product.imageUrl" :src="product.imageUrl" /><v-icon v-else>mdi-package-variant</v-icon></v-avatar><div><b>{{ product.name }}</b><div class="text-caption">{{ product.ref }} · {{ product.type }}</div><v-chip v-if="product.giftOnly" size="x-small" color="success" variant="tonal" prepend-icon="mdi-gift-outline" class="mt-1">Apenas oferta</v-chip></div></div></td>
+          <td><div class="d-flex align-center ga-3"><v-avatar rounded="lg" color="grey-lighten-3"><v-img v-if="product.imageUrl" :src="product.imageUrl" /><v-icon v-else>mdi-package-variant</v-icon></v-avatar><div><b>{{ product.name }}</b><div class="text-caption">{{ $displayRef(product.ref) }} · {{ product.type }}</div><v-chip v-if="product.giftOnly" size="x-small" color="success" variant="tonal" prepend-icon="mdi-gift-outline" class="mt-1">Apenas oferta</v-chip></div></div></td>
           <td><v-chip size="small" variant="tonal" :color="product.catalogSlug === 'interpilhas' ? 'info' : 'primary'">{{ product.catalogLabel }}</v-chip></td>
           <td><div>{{ [product.categoryParentLabel, product.categoryLabel].filter(Boolean).join(' › ') || 'Sem categoria' }}</div><div v-if="product.brand" class="text-caption text-medium-emphasis">{{ product.brand }}<span v-if="product.family"> · {{ product.family }}</span></div><v-chip v-if="!product.categoryActive" size="x-small" color="error" class="mt-1">Categoria off</v-chip></td>
           <td class="text-right font-weight-bold price-number">{{ productPrice(product) }} €</td>
@@ -173,7 +173,7 @@ onMounted(load)
         <v-card-text class="pa-6">
           <v-row density="compact">
             <v-col cols="12" md="4"><v-select v-model="form.catalog_slug" label="Catálogo" :items="catalogOptions" :disabled="editing" /></v-col>
-            <v-col cols="12" md="3"><v-text-field v-model="form.ref" label="Referência" :disabled="editing" /></v-col>
+            <v-col cols="12" md="3"><v-text-field :model-value="$displayRef(form.ref)" label="Referência" @update:model-value="form.ref = $event" :disabled="editing" /></v-col>
             <v-col cols="12" md="5"><v-text-field v-model="form.name" label="Nome" /></v-col>
             <v-col cols="12" md="6"><v-text-field v-model="form.product_type" label="Tipo" /></v-col>
             <v-col cols="12" md="6"><v-select v-model="form.category_slug" clearable label="Categoria / subcategoria" :items="categoryOptions" /></v-col>

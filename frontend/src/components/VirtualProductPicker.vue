@@ -43,7 +43,7 @@ function price(product) { return Number(product.price || 0).toLocaleString('pt-P
           <v-img v-if="product.imageUrl" :src="product.imageUrl" height="148" contain class="virtual-picker-image" />
           <div v-else class="virtual-picker-placeholder"><v-icon size="42">{{ gift ? 'mdi-gift-outline' : 'mdi-package-variant' }}</v-icon></div>
           <b>{{ product.name }}</b>
-          <small>{{ product.ref }}<template v-if="!gift"> · {{ price(product) }}</template></small>
+          <small>{{ $displayRef(product.ref) }}<template v-if="!gift"> · {{ price(product) }}</template></small>
           <span v-if="product.catalogLabel">{{ product.catalogLabel }}</span>
         </button>
       </div>

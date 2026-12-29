@@ -13,7 +13,7 @@ from pathlib import Path
 from sqlalchemy.engine import make_url
 from typing import Any, Iterable, Mapping
 
-from sqlalchemy import create_engine, func, or_, select
+from sqlalchemy import and_, create_engine, func, or_, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, aliased, selectinload
 
@@ -22,6 +22,10 @@ from .models import Catalog, Category, Product
 
 MONEY_QUANT = Decimal('0.01')
 VALID_SEASONS = {'ambos', 'inverno', 'verao'}
+# Product.ref is the site-wide key. When a second catalogue reuses a supplier
+# reference its key becomes REF~~catalogue; people only ever see REF.
+REFERENCE_SCOPE_SEPARATOR = '~~'
+MAX_REFERENCE_LENGTH = 80
 
 
 def normalize_text(value: str | None) -> str:
@@ -30,6 +34,37 @@ def normalize_text(value: str | None) -> str:
 
 def normalize_reference(value: str | None) -> str:
     return normalize_text(value)
+
+
+def display_reference(value: str | None) -> str:
+    return normalize_reference(value).split(REFERENCE_SCOPE_SEPARATOR, 1)[0]
+
+
+def find_catalog_product(db: Session, ref: str | None, catalog_slug: str) -> Product | None:
+    """Find a product by the reference people see, inside a single catalogue."""
+    reference = display_reference(ref)
+    if not reference:
+        return None
+    matches = db.scalars(
+        select(Product).where(
+            Product.catalog_slug == catalog_slug,
+            or_(Product.ref == reference, Product.ref.startswith(f'{reference}{REFERENCE_SCOPE_SEPARATOR}', autoescape=True)),
+        )
+    ).all()
+    return min(matches, key=lambda product: len(product.ref), default=None)
+
+
+def allocate_product_key(db: Session, ref: str, catalog_slug: str) -> str:
+    """Return a free site-wide key, scoping it only when the reference is taken."""
+    if db.get(Product, ref) is None:
+        return ref
+    base = f'{ref}{REFERENCE_SCOPE_SEPARATOR}{catalog_slug}'
+    key = base
+    suffix = 2
+    while db.get(Product, key) is not None:
+        key = f'{base}-{suffix}'
+        suffix += 1
+    return key
 
 
 def normalize_season(value: str | None) -> str:
@@ -287,12 +322,14 @@ class CatalogService:
             stmt = stmt.where(Product.season == normalize_season(season))
         if ref:
             ref_value = normalize_reference(ref)
-            stmt = stmt.where(Product.ref == ref_value)
+            stmt = stmt.where(or_(Product.ref == ref_value, Product.ref.startswith(f'{ref_value}{REFERENCE_SCOPE_SEPARATOR}', autoescape=True)))
         if q:
             query = f"%{normalize_text(q)}%"
             stmt = stmt.where(
                 or_(
-                    Product.ref.ilike(query),
+                    # Match the visible part only, never the internal catalogue suffix.
+                    and_(Product.ref.ilike(query), Product.ref.not_like(f'%{REFERENCE_SCOPE_SEPARATOR}%')),
+                    Product.ref.ilike(f'{query}{REFERENCE_SCOPE_SEPARATOR}%'),
                     Product.name.ilike(query),
                     Product.product_type.ilike(query),
                     Product.brand.ilike(query),
@@ -331,7 +368,9 @@ class CatalogService:
     def get_product(self, db: Session, ref: str, *, catalog: str | None = None) -> Product | None:
         stmt = select(Product).options(selectinload(Product.catalog), selectinload(Product.category).selectinload(Category.parent)).where(Product.ref == normalize_reference(ref))
         if catalog:
-            stmt = stmt.where(Product.catalog_slug == normalize_reference(catalog).casefold())
+            catalog_slug = normalize_reference(catalog).casefold()
+            product = db.scalar(stmt.where(Product.catalog_slug == catalog_slug))
+            return product or find_catalog_product(db, ref, catalog_slug)
         return db.scalar(stmt)
 
     def catalog_counts(self, db: Session, *, catalog: str | None = None) -> dict[str, int]:

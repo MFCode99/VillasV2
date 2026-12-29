@@ -139,7 +139,7 @@ onMounted(async () => {
                 <span><v-icon size="16" aria-hidden="true">mdi-tag-outline</v-icon>{{ activeCatalogLabel }}</span>
               </span>
               <span class="campaign-reference-list" aria-hidden="true">
-                <span v-for="product in campaign.products.slice(0, 6)" :key="product.ref">{{ product.ref }}</span>
+                <span v-for="product in campaign.products.slice(0, 6)" :key="product.ref">{{ $displayRef(product.ref) }}</span>
                 <span v-if="campaign.products.length > 6">+{{ campaign.products.length - 6 }}</span>
               </span>
             </span>
@@ -191,7 +191,7 @@ onMounted(async () => {
                 <v-chip v-if="product.promotion" class="campaign-discount" size="small" color="error" variant="flat">{{ product.promotion.label }}</v-chip>
               </div>
               <v-card-text class="campaign-product-body">
-                <div class="campaign-product-meta"><span>{{ publicCatalogLabel(product) }}</span><b>{{ product.ref }}</b></div>
+                <div class="campaign-product-meta"><span>{{ publicCatalogLabel(product) }}</span><b>{{ $displayRef(product.ref) }}</b></div>
                 <div class="campaign-product-name">{{ product.name }}</div>
                 <div class="campaign-product-footer">
                   <div>

@@ -28,7 +28,7 @@ function close() { emit('update:modelValue', false) }
     <v-card v-if="product" class="product-preview-card">
       <v-card-title class="preview-header">
         <div class="preview-heading">
-          <span class="text-caption text-medium-emphasis">{{ product.ref }} · {{ product.categoryLabel }}</span>
+          <span class="text-caption text-medium-emphasis">{{ $displayRef(product.ref) }} · {{ product.categoryLabel }}</span>
           <strong id="product-preview-title">{{ product.name }}</strong>
         </div>
         <v-btn icon="mdi-close" variant="text" aria-label="Fechar pré-visualização" @click="close" />
