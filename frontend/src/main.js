@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import '@fontsource-variable/figtree/wght.css'
 import App from './App.vue'
+import DialogHead from './components/DialogHead.vue'
 import router from './router'
 import vuetify from './plugins/vuetify'
 import { displayRef } from './utils/reference'
@@ -15,4 +16,5 @@ if ('serviceWorker' in navigator) {
 
 const app = createApp(App)
 app.config.globalProperties.$displayRef = displayRef
+app.component('DialogHead', DialogHead)
 app.use(createPinia()).use(router).use(vuetify).mount('#app')

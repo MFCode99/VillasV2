@@ -170,40 +170,45 @@ onMounted(load)
 
     <v-dialog v-model="dialog" max-width="980">
       <v-card>
-        <v-card-title class="pa-6 pb-2">{{ editing ? 'Editar produto' : 'Novo produto' }}</v-card-title>
-        <v-card-text class="pa-6">
+        <DialogHead @close="dialog = false">{{ editing ? 'Editar produto' : 'Novo produto' }}</DialogHead>
+        <v-card-text>
           <v-row density="compact">
-            <v-col cols="12" md="4"><v-select v-model="form.catalog_slug" label="Catálogo" :items="catalogOptions" :disabled="editing" /></v-col>
-            <v-col cols="12" md="3"><v-text-field :model-value="$displayRef(form.ref)" label="Referência" @update:model-value="form.ref = $event" :disabled="editing" /></v-col>
-            <v-col cols="12" md="5"><v-text-field v-model="form.name" label="Nome" /></v-col>
-            <v-col cols="12" md="6"><v-text-field v-model="form.product_type" label="Tipo" /></v-col>
-            <v-col cols="12" md="6"><v-select v-model="form.category_slug" clearable label="Categoria / subcategoria" :items="categoryOptions" /></v-col>
+            <v-col cols="12" class="form-section">Identificação</v-col>
+            <v-col cols="12" sm="4"><v-select v-model="form.catalog_slug" label="Catálogo" :items="catalogOptions" :disabled="editing" /></v-col>
+            <v-col cols="12" sm="3"><v-text-field :model-value="$displayRef(form.ref)" label="Referência" @update:model-value="form.ref = $event" :disabled="editing" /></v-col>
+            <v-col cols="12" sm="5"><v-text-field v-model="form.name" label="Nome" /></v-col>
+            <v-col cols="12" sm="6"><v-text-field v-model="form.product_type" label="Tipo" /></v-col>
+            <v-col cols="12" sm="6"><v-select v-model="form.category_slug" clearable label="Categoria / subcategoria" :items="categoryOptions" /></v-col>
 
             <template v-if="isInterpilhasForm">
-              <v-col cols="12" md="4"><v-text-field v-model="form.brand" label="Marca" /></v-col>
-              <v-col cols="12" md="4"><v-text-field v-model="form.family" label="Família" /></v-col>
-              <v-col cols="12" md="4"><v-text-field v-model="form.ean" label="EAN / código de barras" inputmode="numeric" /></v-col>
-              <v-col cols="6" md="3"><v-text-field v-model="form.price_base" type="number" step="0.001" label="Preço base" /></v-col>
-              <v-col cols="6" md="3"><v-text-field v-model="form.eco_value" type="number" step="0.001" label="Ecovalor" /></v-col>
-              <v-col cols="6" md="3"><v-text-field v-model="form.case_inner" type="number" min="1" label="Caixa interior" /></v-col>
-              <v-col cols="6" md="3"><v-text-field v-model="form.case_outer" type="number" min="1" label="Caixa exterior" /></v-col>
+              <v-col cols="12" sm="4"><v-text-field v-model="form.brand" label="Marca" /></v-col>
+              <v-col cols="12" sm="4"><v-text-field v-model="form.family" label="Família" /></v-col>
+              <v-col cols="12" sm="4"><v-text-field v-model="form.ean" label="EAN / código de barras" inputmode="numeric" /></v-col>
+              <v-col cols="12" class="form-section">Preço e embalagem</v-col>
+              <v-col cols="6" sm="3"><v-text-field v-model="form.price_base" type="number" step="0.001" label="Preço base" /></v-col>
+              <v-col cols="6" sm="3"><v-text-field v-model="form.eco_value" type="number" step="0.001" label="Ecovalor" /></v-col>
+              <v-col cols="6" sm="3"><v-text-field v-model="form.case_inner" type="number" min="1" label="Caixa interior" /></v-col>
+              <v-col cols="6" sm="3"><v-text-field v-model="form.case_outer" type="number" min="1" label="Caixa exterior" /></v-col>
             </template>
 
-            <v-col cols="6" md="3"><v-text-field v-model="form.price" type="number" :step="isInterpilhasForm ? '0.001' : '0.01'" label="Preço final s/ IVA" /></v-col>
-            <v-col cols="6" md="3"><v-text-field v-model="form.pvp" type="number" step="0.01" label="PVP" /></v-col>
-            <v-col v-if="!isInterpilhasForm" cols="6" md="3"><v-select v-model="form.season" label="Estação" :items="[{ title: 'Todo o ano', value: 'ambos' }, { title: 'Inverno', value: 'inverno' }, { title: 'Verão', value: 'verao' }]" /></v-col>
-            <v-col cols="6" md="3"><v-text-field v-model.number="form.quantity_step" type="number" min="1" label="Múltiplo" /></v-col>
-            <v-col cols="12" md="6"><v-combobox v-model="form.quick_quantities" multiple chips closable-chips label="Atalhos de quantidade" hint="Valores em unidades, por exemplo 12, 24 e 144." persistent-hint /></v-col>
-            <v-col v-if="!isInterpilhasForm" cols="12" md="6"><v-combobox v-model="form.colors" multiple chips label="Cores" /></v-col>
-            <v-col v-if="!isInterpilhasForm" cols="12" md="6"><v-combobox v-model="form.sizes" multiple chips label="Tamanhos" /></v-col>
-            <v-col cols="12"><v-file-input v-model="imageFile" accept="image/*,.heic,.heif,.tif,.tiff,.bmp,.gif" label="Imagem do produto" prepend-icon="mdi-camera-outline" hint="A imagem é validada e formatos incompatíveis são convertidos automaticamente." persistent-hint /></v-col>
+            <v-col cols="12" class="form-section" v-if="!isInterpilhasForm">Preço e quantidades</v-col>
+            <v-col cols="6" sm="3"><v-text-field v-model="form.price" type="number" :step="isInterpilhasForm ? '0.001' : '0.01'" label="Preço final s/ IVA" /></v-col>
+            <v-col cols="6" sm="3"><v-text-field v-model="form.pvp" type="number" step="0.01" label="PVP" /></v-col>
+            <v-col v-if="!isInterpilhasForm" cols="6" sm="3"><v-select v-model="form.season" label="Estação" :items="[{ title: 'Todo o ano', value: 'ambos' }, { title: 'Inverno', value: 'inverno' }, { title: 'Verão', value: 'verao' }]" /></v-col>
+            <v-col cols="6" sm="3"><v-text-field v-model.number="form.quantity_step" type="number" min="1" label="Múltiplo" /></v-col>
+            <v-col cols="12" sm="6"><v-combobox v-model="form.quick_quantities" multiple chips closable-chips label="Atalhos de quantidade" hint="Valores em unidades, por exemplo 12, 24 e 144." persistent-hint /></v-col>
+            <v-col v-if="!isInterpilhasForm" cols="12" sm="6"><v-combobox v-model="form.colors" multiple chips label="Cores" /></v-col>
+            <v-col v-if="!isInterpilhasForm" cols="12" sm="6"><v-combobox v-model="form.sizes" multiple chips label="Tamanhos" /></v-col>
+            <v-col cols="12" class="form-section">Imagem e descrição</v-col>
+            <v-col cols="12"><v-file-input v-model="imageFile" accept="image/*,.heic,.heif,.tif,.tiff,.bmp,.gif" label="Imagem do produto" prepend-icon="" prepend-inner-icon="mdi-camera-outline" hint="A imagem é validada e formatos incompatíveis são convertidos automaticamente." persistent-hint /></v-col>
             <v-col cols="12"><v-textarea v-model="form.description" label="Descrição" rows="3" /></v-col>
-            <v-col cols="6"><v-switch v-model="form.active" color="success" label="Ativo" /></v-col>
-            <v-col cols="6"><v-switch v-model="form.manual_active" color="success" label="Ativação manual" /></v-col>
-            <v-col cols="12"><v-switch v-model="form.gift_only" color="success" label="Produto exclusivo para ofertas" hint="Fica disponível na gestão, mas não aparece no catálogo dos clientes." persistent-hint /></v-col>
+            <v-col cols="12" class="form-section">Visibilidade</v-col>
+            <v-col cols="6"><v-switch v-model="form.active" color="primary" label="Ativo" /></v-col>
+            <v-col cols="6"><v-switch v-model="form.manual_active" color="primary" label="Ativação manual" /></v-col>
+            <v-col cols="12"><v-switch v-model="form.gift_only" color="primary" label="Produto exclusivo para ofertas" hint="Fica disponível na gestão, mas não aparece no catálogo dos clientes." persistent-hint /></v-col>
           </v-row>
         </v-card-text>
-        <v-card-actions class="px-6 pb-6"><v-spacer /><v-btn variant="text" @click="dialog = false">Cancelar</v-btn><v-btn color="primary" @click="save">Guardar</v-btn></v-card-actions>
+        <v-card-actions><v-spacer /><v-btn variant="text" @click="dialog = false">Cancelar</v-btn><v-btn variant="flat" color="primary" @click="save">Guardar</v-btn></v-card-actions>
       </v-card>
     </v-dialog>
     <ProductPreviewDialog v-model="previewOpen" :product="previewProduct" />

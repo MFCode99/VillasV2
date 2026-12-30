@@ -153,17 +153,17 @@ onMounted(load)
 
     <v-dialog v-model="dialog" max-width="600">
       <v-card>
-        <v-card-title class="pa-6 pb-2">{{ editing ? 'Editar categoria' : form.parent_slug ? 'Nova subcategoria' : 'Nova categoria' }}</v-card-title>
-        <v-card-text class="pa-6">
+        <DialogHead @close="dialog = false">{{ editing ? 'Editar categoria' : form.parent_slug ? 'Nova subcategoria' : 'Nova categoria' }}</DialogHead>
+        <v-card-text>
           <v-select v-model="form.catalog_slug" label="Catálogo" :items="catalogs" item-title="label" item-value="slug" :disabled="editing" />
           <v-select v-model="form.parent_slug" clearable label="Categoria principal" :items="parentOptions" hint="Deixe vazio para criar uma categoria principal." persistent-hint class="mb-3" />
           <v-text-field v-model="form.slug" label="Código" :disabled="editing" hint="Identificador interno, sem necessidade de acentos." persistent-hint />
           <v-text-field v-model="form.label" label="Nome" />
           <IconPicker v-model="form.icon" label="Ícone da categoria" class="mb-4" />
           <v-text-field v-model.number="form.sort_order" type="number" label="Ordem" />
-          <v-switch v-model="form.active" color="success" label="Categoria ativa" />
+          <v-switch v-model="form.active" color="primary" label="Categoria ativa" />
         </v-card-text>
-        <v-card-actions class="px-6 pb-6"><v-spacer /><v-btn variant="text" @click="dialog = false">Cancelar</v-btn><v-btn color="primary" @click="save">Guardar</v-btn></v-card-actions>
+        <v-card-actions><v-spacer /><v-btn variant="text" @click="dialog = false">Cancelar</v-btn><v-btn variant="flat" color="primary" @click="save">Guardar</v-btn></v-card-actions>
       </v-card>
     </v-dialog>
   </div>

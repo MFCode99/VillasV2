@@ -187,7 +187,7 @@ async function setUserThemeMode(mode) {
   finally { savingThemeMode.value = false }
 }
 async function refreshActiveCampaigns() { try { activeCampaignCount.value = ((await api.get('/campaigns/active')).data.campaigns || []).length } catch { activeCampaignCount.value = 0 } }
-async function remindPendingOrders(count) { if (!auth.isAdmin || !count || sessionStorage.getItem('villas_pending_orders_reminder')) return; sessionStorage.setItem('villas_pending_orders_reminder', '1'); if (await feedback.confirm(`Existem ${count} encomenda${count === 1 ? '' : 's'} pendente${count === 1 ? '' : 's'} para rever. Pretende abrir agora?`, 'Encomendas pendentes')) router.push('/admin/encomendas?status=pending') }
+async function remindPendingOrders(count) { if (!auth.isAdmin || !count || sessionStorage.getItem('villas_pending_orders_reminder')) return; sessionStorage.setItem('villas_pending_orders_reminder', '1'); if (await feedback.confirm(`Existem ${count} encomenda${count === 1 ? '' : 's'} pendente${count === 1 ? '' : 's'} para rever. Pretende abrir agora?`, 'Encomendas pendentes', { action: 'Abrir encomendas', cancel: 'Agora não' })) router.push('/admin/encomendas?status=pending') }
 const quickItems = computed(() => navSections.value.filter(section => !section.catalog && !section.icon).flatMap(section => section.items))
 const menuSections = computed(() => navSections.value.filter(section => section.icon && !section.catalog))
 function toggleSection(title) { openSection.value = openSection.value === title ? null : title }
@@ -305,7 +305,7 @@ async function logout() {
             <v-icon size="18" class="top-user-chevron">mdi-chevron-down</v-icon>
           </button>
         </template>
-        <v-card class="user-menu" min-width="280" elevation="10">
+        <v-card class="user-menu" min-width="320">
           <div class="user-menu-head">
             <v-avatar color="primary" size="46"><span class="font-weight-bold">{{ userInitials }}</span></v-avatar>
             <div class="min-width-0"><strong>{{ auth.user.fullName }}</strong><span>@{{ auth.user.username }} · {{ userRoleLabel }}</span></div>
@@ -363,7 +363,7 @@ async function logout() {
       <v-card v-if="updateAnnouncement" class="update-announcement-card">
         <div class="update-announcement-hero"><div class="announcement-spark"><v-icon size="34">mdi-star-four-points</v-icon></div><div><div class="text-overline">Nova atualização para conhecer</div><div class="text-h4 font-weight-bold">Versão {{ updateAnnouncement.version }}</div><div class="announcement-hero-hint">O Developer selecionou estas novidades para si.</div></div></div>
         <v-card-text class="px-6 pt-5"><h2 class="text-h6 mb-2">{{ updateAnnouncement.title }}</h2><p v-if="updateAnnouncement.summary" class="text-body-2 text-medium-emphasis mb-5">{{ updateAnnouncement.summary }}</p><div class="announcement-dialog-notes"><div v-for="(note, index) in updateAnnouncement.notes" :key="index"><v-icon color="success" size="20">mdi-check-circle-outline</v-icon><div><span>{{ note.section }}</span><p>{{ note.text }}</p></div></div></div></v-card-text>
-        <v-card-actions class="announcement-response-actions px-6 pb-6 pt-2"><v-btn size="large" variant="outlined" color="grey-darken-1" prepend-icon="mdi-close-circle-outline" :disabled="acknowledgingAnnouncement" @click="respondUpdateAnnouncement('ignored')">Ignorar</v-btn><v-spacer /><v-btn size="large" color="success" prepend-icon="mdi-check-decagram-outline" :loading="acknowledgingAnnouncement" @click="respondUpdateAnnouncement('acknowledged')">Lido</v-btn></v-card-actions>
+        <v-card-actions class="announcement-response-actions px-6 pb-6 pt-2"><v-btn size="large" variant="outlined" color="grey-darken-1" prepend-icon="mdi-close-circle-outline" :disabled="acknowledgingAnnouncement" @click="respondUpdateAnnouncement('ignored')">Ignorar</v-btn><v-spacer /><v-btn variant="flat" size="large" color="success" prepend-icon="mdi-check-decagram-outline" :loading="acknowledgingAnnouncement" @click="respondUpdateAnnouncement('acknowledged')">Lido</v-btn></v-card-actions>
       </v-card>
     </v-dialog>
   </template>
@@ -414,16 +414,16 @@ async function logout() {
 .top-user-copy strong { font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-user-copy small { color: rgba(var(--v-theme-on-surface), .58); font-size: .69rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-user-chevron { color: rgba(var(--v-theme-on-surface), .48); }
-.user-menu { border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); border-radius: 16px !important; overflow: hidden; }
+.user-menu { border: 1px solid rgba(var(--v-theme-on-surface), .1); border-radius: 16px !important; box-shadow: 0 2px 6px rgba(15, 40, 47, .08), 0 18px 44px rgba(15, 40, 47, .18) !important; overflow: hidden; }
 .user-menu-head { align-items: center; display: flex; gap: 12px; padding: 18px; }
-.user-menu-head div { display: flex; flex-direction: column; }
-.user-menu-head strong { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-menu-head span { color: rgba(var(--v-theme-on-surface), .58); font-size: .72rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-menu-head .min-width-0 { display: flex; flex-direction: column; }
+.user-menu-head strong { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-menu-head .min-width-0 > span { color: rgba(var(--v-theme-on-surface), .66); font-size: .88rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-theme-picker { align-items: center; display: flex; gap: 12px; justify-content: space-between; padding: 8px 10px; }
 .user-theme-picker > div { align-items: center; display: flex; font-size: .78rem; font-weight: 700; gap: 8px; }
 .user-theme-picker :deep(.v-btn) { min-width: 34px; width: 34px; }
 .min-width-0 { min-width: 0; }
-.update-announcement-card { border: 1px solid rgba(var(--v-theme-secondary), .3); border-radius: 24px !important; box-shadow: 0 24px 70px rgba(4, 16, 43, .28) !important; overflow: hidden; }.update-announcement-hero { align-items: center; background: linear-gradient(135deg, rgb(var(--v-theme-primary)), color-mix(in srgb, rgb(var(--v-theme-primary)) 72%, rgb(var(--v-theme-secondary)))); color: rgb(var(--v-theme-on-primary)); display: flex; gap: 18px; padding: 28px 26px; position: relative; }.update-announcement-hero::after { background: radial-gradient(circle, rgba(255,255,255,.22), transparent 68%); content: ''; height: 190px; position: absolute; right: -45px; top: -80px; width: 190px; }.announcement-spark { align-items: center; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); border-radius: 16px; display: flex; flex: 0 0 62px; height: 62px; justify-content: center; }.announcement-hero-hint { font-size: .78rem; margin-top: 4px; opacity: .78; }.announcement-dialog-notes { display: grid; gap: 10px; max-height: 44vh; overflow: auto; }.announcement-dialog-notes > div { align-items: flex-start; background: rgba(var(--v-theme-primary), .045); border: 1px solid rgba(var(--v-theme-primary), .08); border-radius: 14px; display: flex; gap: 10px; padding: 13px; }.announcement-dialog-notes span { color: rgb(var(--v-theme-primary)); display: block; font-size: .67rem; font-weight: 850; letter-spacing: .04em; text-transform: uppercase; }.announcement-dialog-notes p { font-size: .84rem; line-height: 1.55; margin: 2px 0 0; overflow-wrap: anywhere; }.announcement-response-actions .v-btn { min-width: 132px; }
+.update-announcement-card { border: 1px solid rgba(var(--v-theme-secondary), .3); border-radius: 24px !important; overflow: hidden; }.update-announcement-hero { align-items: center; background: rgb(var(--v-theme-primary)); color: rgb(var(--v-theme-on-primary)); display: flex; gap: 18px; padding: 28px 26px; position: relative; }.announcement-spark { align-items: center; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); border-radius: 16px; display: flex; flex: 0 0 62px; height: 62px; justify-content: center; }.announcement-hero-hint { font-size: .78rem; margin-top: 4px; opacity: .78; }.announcement-dialog-notes { display: grid; gap: 10px; max-height: 44vh; overflow: auto; }.announcement-dialog-notes > div { align-items: flex-start; background: rgba(var(--v-theme-primary), .045); border: 1px solid rgba(var(--v-theme-primary), .08); border-radius: 14px; display: flex; gap: 10px; padding: 13px; }.announcement-dialog-notes span { color: rgb(var(--v-theme-primary)); display: block; font-size: .67rem; font-weight: 850; letter-spacing: .04em; text-transform: uppercase; }.announcement-dialog-notes p { font-size: .84rem; line-height: 1.55; margin: 2px 0 0; overflow-wrap: anywhere; }.announcement-response-actions .v-btn { min-width: 132px; }
 .portal-main { touch-action: pan-y; }
 .offline-alert { border-radius: 0 !important; margin: 0; position: sticky; top: 0; z-index: 20; }
 .client-bottom-nav { border-top: 1px solid rgba(var(--v-theme-on-surface), .1); box-shadow: 0 -6px 20px rgba(15, 40, 47, .06) !important; height: calc(72px + env(safe-area-inset-bottom)) !important; padding-bottom: env(safe-area-inset-bottom); }

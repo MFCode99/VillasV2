@@ -30,6 +30,9 @@ export default createVuetify({
     VSelect: { variant: 'outlined', density: 'comfortable', color: 'primary', menuIcon: 'mdi-chevron-down' },
     VAutocomplete: { variant: 'outlined', density: 'comfortable', color: 'primary', menuIcon: 'mdi-chevron-down' },
     VTextarea: { variant: 'outlined', density: 'comfortable', color: 'primary' },
+    VCombobox: { variant: 'outlined', density: 'comfortable', color: 'primary', menuIcon: 'mdi-chevron-down' },
+    VFileInput: { variant: 'outlined', density: 'comfortable', color: 'primary' },
+    VSwitch: { color: 'primary', inset: true },
     VDialog: { maxWidth: 720 }
   }
 })

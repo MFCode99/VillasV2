@@ -246,8 +246,8 @@ onMounted(async () => { await load(); if (data.value?.canEditRelease && route.qu
 
       <v-dialog v-model="announcementDialog" max-width="900" persistent>
         <v-card>
-          <v-card-title class="pa-6 pb-2">Criar aviso de atualização</v-card-title>
-          <v-card-text class="pa-6">
+          <DialogHead @close="announcementDialog = false">Criar aviso de atualização</DialogHead>
+          <v-card-text>
             <template v-if="!selectedAnnouncementRelease">
               <div class="version-step-heading"><div class="step-number">1</div><div><h3>Escolha uma versão</h3><p>Estão disponíveis a versão atual e todas as versões antigas guardadas.</p></div></div>
               <div v-if="announcementCenter?.releases?.length" class="version-picker">
@@ -267,7 +267,7 @@ onMounted(async () => { await load(); if (data.value?.canEditRelease && route.qu
               <div class="announcement-note-groups"><section v-for="section in selectedAnnouncementRelease.sections || []" :key="section.title"><h3>{{ section.title }}</h3><button v-for="note in section.items" :key="note" type="button" class="selectable-note" :class="{ selected: selectedAnnouncementNotes.includes(note) }" :aria-pressed="selectedAnnouncementNotes.includes(note)" @click="toggleAnnouncementNote(note)"><v-icon>{{ selectedAnnouncementNotes.includes(note) ? 'mdi-checkbox-marked-circle' : 'mdi-checkbox-blank-circle-outline' }}</v-icon><span>{{ note }}</span></button></section></div>
             </template>
           </v-card-text>
-          <v-card-actions class="px-6 pb-6"><v-spacer /><v-btn variant="text" @click="announcementDialog = false">Cancelar</v-btn><v-btn v-if="selectedAnnouncementRelease" color="primary" prepend-icon="mdi-send-outline" :disabled="!selectedAnnouncementNotes.length" :loading="creatingAnnouncement" @click="createAnnouncement">Publicar aviso</v-btn></v-card-actions>
+          <v-card-actions><v-spacer /><v-btn variant="text" @click="announcementDialog = false">Cancelar</v-btn><v-btn variant="flat" v-if="selectedAnnouncementRelease" color="primary" prepend-icon="mdi-send-outline" :disabled="!selectedAnnouncementNotes.length" :loading="creatingAnnouncement" @click="createAnnouncement">Publicar aviso</v-btn></v-card-actions>
         </v-card>
       </v-dialog>
     </template>

@@ -25,15 +25,8 @@ function close() { emit('update:modelValue', false) }
 
 <template>
   <v-dialog :model-value="modelValue" max-width="780" scrollable @update:model-value="emit('update:modelValue', $event)">
-    <v-card v-if="product" class="product-preview-card">
-      <v-card-title class="preview-header">
-        <div class="preview-heading">
-          <span class="text-caption text-medium-emphasis">{{ $displayRef(product.ref) }} · {{ product.categoryLabel }}</span>
-          <strong id="product-preview-title">{{ product.name }}</strong>
-        </div>
-        <v-btn icon="mdi-close" variant="text" aria-label="Fechar pré-visualização" @click="close" />
-      </v-card-title>
-      <v-divider />
+    <v-card v-if="product">
+      <DialogHead :kicker="[$displayRef(product.ref), product.categoryLabel].filter(Boolean).join(' · ')" @close="close">{{ product.name }}</DialogHead>
       <v-card-text class="pa-0">
         <v-row no-gutters>
           <v-col cols="12" sm="6" class="preview-image-column">
@@ -64,10 +57,6 @@ function close() { emit('update:modelValue', false) }
 </template>
 
 <style scoped>
-.product-preview-card { border-radius: 18px !important; }
-.preview-header { align-items: flex-start; display: flex; gap: 16px; justify-content: space-between; padding: 18px 18px 16px 22px; }
-.preview-heading { display: flex; flex-direction: column; min-width: 0; }
-.preview-heading strong { font-size: 1.1rem; line-height: 1.35; white-space: normal; }
 .preview-image-column { background: rgba(var(--v-theme-on-surface), .025); }
 .preview-image { overflow: hidden; }
 .preview-image :deep(.v-img__img) { transform: scale(var(--product-image-zoom, 1)); transform-origin: center; }

@@ -250,14 +250,9 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
     </div>
 
     <v-dialog v-model="filtersOpen" max-width="640" scrollable>
-      <v-card class="filter-dialog">
-        <v-card-title class="d-flex align-center justify-space-between pa-5 pb-2">
-          <span class="text-h6 font-weight-bold">Filtros do catálogo</span>
-          <v-btn icon="mdi-close" variant="text" aria-label="Fechar filtros" @click="filtersOpen = false" />
-        </v-card-title>
-        <v-card-subtitle class="px-5 pb-4">Os resultados são atualizados automaticamente.</v-card-subtitle>
-        <v-divider />
-        <v-card-text class="pa-5">
+      <v-card>
+        <DialogHead subtitle="Os resultados são atualizados automaticamente." @close="filtersOpen = false">Filtros do catálogo</DialogHead>
+        <v-card-text>
           <v-row density="compact">
             <v-col v-if="!isInterpilhas" cols="12" sm="6"><v-select v-model="filters.category" clearable label="Categoria" :items="topCategories" item-title="label" item-value="slug" @update:model-value="selectCategory" /></v-col>
             <v-col v-if="subcategories.length" cols="12" sm="6"><v-select v-model="filters.subcategory" clearable label="Subcategoria" :items="subcategories" item-title="label" item-value="slug" @update:model-value="selectSubcategory" /></v-col>
@@ -267,11 +262,10 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
             <v-col cols="12" sm="6"><v-select v-model="filters.sort" label="Ordenar" :items="sorts" /></v-col>
           </v-row>
         </v-card-text>
-        <v-divider />
-        <v-card-actions class="pa-4 ga-2">
+        <v-card-actions>
           <v-btn variant="text" prepend-icon="mdi-filter-remove-outline" :disabled="activeFilterCount === 0" @click="resetAdvancedFilters">Limpar filtros</v-btn>
           <v-spacer />
-          <v-btn color="primary" variant="flat" @click="filtersOpen = false">Fechar</v-btn>
+          <v-btn color="primary" variant="flat" @click="filtersOpen = false">Ver resultados</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -371,7 +365,6 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
 .catalog-cart-empty { align-items: center; color: rgba(var(--v-theme-on-surface), .56); display: flex; flex-direction: column; gap: 8px; padding: 28px 8px; }
 .catalog-cart-total { align-items: baseline; border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); display: flex; justify-content: space-between; margin-top: 4px; padding: 14px 2px; }
 .catalog-cart-total b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.filter-dialog { border-radius: 18px !important; }
 .product-image-shell { overflow: hidden; position: relative; }
 .catalog-product-image { overflow: hidden; width: 100%; }
 .catalog-product-image :deep(.v-img__img) { object-position: center; transform: scale(var(--product-image-zoom, 1)); transform-origin: center; }

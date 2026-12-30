@@ -87,7 +87,7 @@ async function commitManualQuantity(item, event) {
   await update(item, quantity)
 }
 async function remove(item) {
-  if (!await feedback.confirm(`Remover ${item.name} do carrinho ${catalogLabel.value}?`)) return
+  if (!await feedback.confirm(`Remover ${item.name} do carrinho ${catalogLabel.value}?`, 'Remover produto')) return
   try { await cart.remove(item, catalogSlug.value); feedback.show('Produto removido.') } catch (error) { feedback.show(errorMessage(error), 'error') }
 }
 async function update(item, value) {

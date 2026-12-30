@@ -22,9 +22,8 @@ function choose(icon) { emit('update:modelValue', icon); dialog.value = false; s
     </div>
     <v-dialog v-model="dialog" max-width="720">
       <v-card>
-        <v-card-title class="pa-6 pb-2">Escolher ícone</v-card-title>
-        <v-card-subtitle class="px-6">Selecione a imagem que identifica esta área no site.</v-card-subtitle>
-        <v-card-text class="pa-6">
+        <DialogHead subtitle="Selecione a imagem que identifica esta área no site." @close="dialog = false">Escolher ícone</DialogHead>
+        <v-card-text>
           <v-text-field v-model="search" clearable hide-details label="Pesquisar ícones" prepend-inner-icon="mdi-magnify" class="mb-5" />
           <div class="icon-grid">
             <v-tooltip v-for="icon in visibleIcons" :key="icon" :text="icon.replace('mdi-', '').replaceAll('-', ' ')">
@@ -33,7 +32,7 @@ function choose(icon) { emit('update:modelValue', icon); dialog.value = false; s
           </div>
           <div v-if="!visibleIcons.length" class="text-center text-medium-emphasis py-8">Nenhum ícone encontrado.</div>
         </v-card-text>
-        <v-card-actions class="px-6 pb-6"><v-spacer /><v-btn variant="text" @click="dialog = false">Cancelar</v-btn></v-card-actions>
+        <v-card-actions><v-spacer /><v-btn variant="text" @click="dialog = false">Cancelar</v-btn></v-card-actions>
       </v-card>
     </v-dialog>
   </div>

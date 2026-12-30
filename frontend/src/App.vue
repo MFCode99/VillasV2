@@ -30,14 +30,13 @@ onUnmounted(() => { window.removeEventListener('villas:theme-preview', handleThe
       {{ feedback.message }}
       <template #actions><v-btn variant="text" @click="feedback.snackbar = false">Fechar</v-btn></template>
     </v-snackbar>
-    <v-dialog v-model="feedback.confirmOpen" persistent max-width="470">
-      <v-card class="pa-2">
-        <v-card-title>{{ feedback.confirmTitle }}</v-card-title>
-        <v-card-text class="text-medium-emphasis">{{ feedback.confirmText }}</v-card-text>
-        <v-card-actions class="px-4 pb-4">
-          <v-spacer />
-          <v-btn variant="text" @click="feedback.answer(false)">Cancelar</v-btn>
-          <v-btn color="primary" @click="feedback.answer(true)">Confirmar</v-btn>
+    <v-dialog v-model="feedback.confirmOpen" persistent max-width="460">
+      <v-card class="confirm-dialog" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <h2 id="confirm-title">{{ feedback.confirmTitle }}</h2>
+        <p id="confirm-text">{{ feedback.confirmText }}</p>
+        <v-card-actions>
+          <v-btn variant="tonal" @click="feedback.answer(false)">{{ feedback.cancelLabel }}</v-btn>
+          <v-btn :color="feedback.confirmDanger ? 'error' : 'primary'" variant="flat" @click="feedback.answer(true)">{{ feedback.confirmLabel }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

@@ -321,8 +321,7 @@ onBeforeUnmount(() => {
 
     <v-dialog v-model="pdfEditorOpen" max-width="1440" :fullscreen="$vuetify.display.smAndDown" @after-leave="closePdfEditor">
       <v-card class="pdf-editor-card">
-        <v-card-title class="pdf-editor-title"><div><div class="d-flex flex-wrap align-center ga-2"><div class="text-h5 font-weight-bold">Editor dos PDFs</div><v-chip :color="pdfLayoutCustomized ? 'secondary' : 'grey'" size="small" variant="tonal">{{ pdfLayoutCustomized ? 'Personalizado' : 'Padrão global' }}</v-chip></div><div class="text-body-2 text-medium-emphasis">Modelo de {{ data?.order.customerName }} · cada documento é independente.</div></div><v-btn icon="mdi-close" variant="text" aria-label="Fechar editor" @click="closePdfEditor" /></v-card-title>
-        <v-divider />
+        <DialogHead :subtitle="`Modelo de ${data?.order.customerName}. Cada documento é independente.`" @close="closePdfEditor">Editor dos PDFs<template #extra><v-chip :color="pdfLayoutCustomized ? 'secondary' : 'grey'" size="small" variant="tonal">{{ pdfLayoutCustomized ? 'Personalizado' : 'Padrão global' }}</v-chip></template></DialogHead>
         <v-tabs :model-value="pdfKind" color="primary" grow class="pdf-kind-tabs" @update:model-value="switchPdfKind">
           <v-tab value="priced" prepend-icon="mdi-currency-eur">Com preços</v-tab>
           <v-tab value="no_prices" prepend-icon="mdi-eye-off-outline">Sem preços</v-tab>
@@ -362,7 +361,7 @@ onBeforeUnmount(() => {
           </section>
         </div>
         <v-divider />
-        <v-card-actions class="pdf-editor-actions"><v-btn variant="text" @click="closePdfEditor">Cancelar</v-btn><v-btn color="primary" prepend-icon="mdi-content-save-outline" :loading="savingLayout" @click="savePdfLayout">Guardar modelo</v-btn></v-card-actions>
+        <v-card-actions class="pdf-editor-actions"><v-btn variant="text" @click="closePdfEditor">Cancelar</v-btn><v-btn variant="flat" color="primary" prepend-icon="mdi-content-save-outline" :loading="savingLayout" @click="savePdfLayout">Guardar modelo</v-btn></v-card-actions>
       </v-card>
     </v-dialog>
   </div>
@@ -370,25 +369,23 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .pdf-editor-card { max-height: 92vh; overflow: hidden; }
-.pdf-editor-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; }
 .pdf-editor-grid { display: grid; grid-template-columns: 350px minmax(0, 1fr); min-height: 0; flex: 1; overflow: hidden; }
 .pdf-editor-settings { padding: 22px 24px; overflow-y: auto; border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
-.pdf-preview { min-width: 0; display: flex; flex-direction: column; background: #eef1f5; }
-.pdf-preview-toolbar { min-height: 52px; padding: 8px 18px; display: flex; align-items: center; justify-content: space-between; background: white; border-bottom: 1px solid #dfe4ec; }
+.pdf-preview { min-width: 0; display: flex; flex-direction: column; background: rgb(var(--v-theme-background)); }
+.pdf-preview-toolbar { min-height: 52px; padding: 8px 18px; display: flex; align-items: center; justify-content: space-between; background: rgb(var(--v-theme-surface)); border-bottom: 1px solid rgba(var(--v-theme-on-surface), .1); }
 .pdf-kind-tabs { flex: 0 0 auto; }
 .pdf-preview-stage { position: relative; min-height: 620px; height: calc(92vh - 228px); padding: 18px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .pdf-preview-pages { width: min(100%, 820px); margin: 0 auto; display: grid; gap: 16px; }
 .pdf-preview-empty { min-height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; }
-.pdf-preview-loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(238, 241, 245, .78); color: #253147; font-weight: 600; backdrop-filter: blur(2px); }
+.pdf-preview-loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(var(--v-theme-background), .82); color: rgb(var(--v-theme-on-surface)); font-weight: 600; backdrop-filter: blur(2px); }
 .pdf-editor-actions { justify-content: flex-end; gap: 8px; padding: 14px 24px; }
 @media (max-width: 959px) {
   .pdf-editor-card { max-height: none; height: 100%; }
-  .pdf-editor-title { padding-top: max(20px, env(safe-area-inset-top)); }
   .pdf-editor-grid { grid-template-columns: 1fr; overflow-y: auto; }
   .pdf-editor-settings { border-right: 0; border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); overflow: visible; }
   .pdf-preview { order: -1; }
   .pdf-preview-stage { min-height: 52dvh; height: auto; padding: 12px; overflow-y: visible; }
   .pdf-preview-pages { gap: 12px; }
-  .pdf-editor-actions { position: sticky; bottom: 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); background: white; z-index: 2; }
+  .pdf-editor-actions { position: sticky; bottom: 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); background: rgb(var(--v-theme-surface)); z-index: 2; }
 }
 </style>

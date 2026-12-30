@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import QRCode from 'qrcode'
 import { api, errorMessage } from '../services/api'
+import { formatMoney } from '../utils/money'
 import { useAuthStore } from '../stores/auth'
 import { useFeedbackStore } from '../stores/feedback'
 
@@ -36,7 +37,7 @@ const filteredDocuments = computed(() => {
   })
 })
 const latestOrder = computed(() => data.value?.orders?.[0] || null)
-const money = value => `${Number(value || 0).toFixed(2).replace('.', ',')} €`
+const money = value => formatMoney(value)
 const formatDate = value => value ? new Date(value).toLocaleString('pt-PT') : '—'
 const inviteMeta = status => inviteStatusMeta[status] || inviteStatusMeta.expired
 const inviteDurationLabel = hours => {
@@ -69,7 +70,7 @@ async function refreshActivity() { if (data.value) try { data.value.activity = (
 async function save() { saving.value = true; try { await api.put(`/admin/users/${route.params.id}`, form); await load(); feedback.show('Alterações guardadas.') } catch (error) { feedback.show(errorMessage(error), 'error') } finally { saving.value = false } }
 async function resetPassword() { try { await api.put(`/admin/users/${route.params.id}/password`, { password: password.value }); password.value = ''; feedback.show('Password atualizada e sessões antigas terminadas.') } catch (error) { feedback.show(errorMessage(error), 'error') } }
 async function resendAccess() { if (!await feedback.confirm('Será criada uma nova password e enviada para o email deste utilizador. A password atual deixará de funcionar.', 'Reenviar acesso')) return; sendingAccess.value = true; try { await api.post(`/admin/users/${route.params.id}/welcome-email`); feedback.show('Nova password enviada por email.') } catch (error) { feedback.show(errorMessage(error), 'error') } finally { sendingAccess.value = false } }
-async function generateWhatsAppAccess() { sendingAccess.value = true; try { accessData.value = (await api.post(`/admin/users/${route.params.id}/access-invite`, { expires_in_hours: inviteHours.value })).data.invite; data.value.accessInvite = { id: null, status: accessData.value.status, createdAt: accessData.value.createdAt, expiresAt: accessData.value.expiresAt, usedAt: null }; qrDataUrl.value = await QRCode.toDataURL(accessData.value.url, { width: 360, margin: 2, color: { dark: '#17243D', light: '#FFFFFF' } }); inviteDurationDialog.value = false; accessDialog.value = true } catch (error) { feedback.show(errorMessage(error), 'error') } finally { sendingAccess.value = false } }
+async function generateWhatsAppAccess() { sendingAccess.value = true; try { accessData.value = (await api.post(`/admin/users/${route.params.id}/access-invite`, { expires_in_hours: inviteHours.value })).data.invite; data.value.accessInvite = { id: null, status: accessData.value.status, createdAt: accessData.value.createdAt, expiresAt: accessData.value.expiresAt, usedAt: null }; qrDataUrl.value = await QRCode.toDataURL(accessData.value.url, { width: 360, margin: 2, color: { dark: '#1d4651', light: '#FFFFFF' } }); inviteDurationDialog.value = false; accessDialog.value = true } catch (error) { feedback.show(errorMessage(error), 'error') } finally { sendingAccess.value = false } }
 function accessText() { const invite = accessData.value; return `Olá ${invite.fullName},\n\nuse este link pessoal para criar o seu acesso ao portal Vitor Gouveia:\n${invite.url}\n\nO link só pode ser utilizado uma vez e expira em ${accessValidityLabel.value}.` }
 async function copyInviteLink() { try { await navigator.clipboard.writeText(accessData.value.url); feedback.show('Link copiado.') } catch { feedback.show('Não foi possível copiar o link.', 'error') } }
 function downloadQr() { const link = document.createElement('a'); link.href = qrDataUrl.value; link.download = `convite-${accessData.value.username}.png`; link.click() }
@@ -120,26 +121,20 @@ onUnmounted(() => { clearInterval(inviteStatusTimer); clearInterval(activityTime
       </v-row><div class="d-flex justify-end"><v-btn color="primary" :loading="saving" @click="save">Guardar alterações</v-btn></div></v-card></v-col>
       <v-col cols="12" lg="4"><v-card class="soft-card pa-5 mb-5"><div class="text-h6 font-weight-bold mb-4">Acesso ao portal</div><v-text-field v-model="password" label="Nova password" :type="showPassword ? 'text' : 'password'" :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'" hint="Mínimo de 8 caracteres" persistent-hint @click:append-inner="showPassword = !showPassword" /><v-btn block variant="tonal" color="primary" class="mt-4" @click="resetPassword">Atualizar password</v-btn><v-btn block variant="tonal" color="secondary" class="mt-2" prepend-icon="mdi-email-fast-outline" :loading="sendingAccess" :disabled="!data.user.email" @click="resendAccess">Reenviar por email</v-btn><v-btn block variant="tonal" color="success" class="mt-2" prepend-icon="mdi-whatsapp" :loading="sendingAccess" @click="inviteDurationDialog = true">Convite por WhatsApp</v-btn><div v-if="!data.user.email" class="text-caption text-error mt-2">Este utilizador não tem email definido.</div><v-divider class="my-5"/><div class="d-flex align-center justify-space-between ga-3 mb-2"><div class="text-subtitle-2 font-weight-bold">Último convite</div><v-chip v-if="data.accessInvite" :color="inviteMeta(data.accessInvite.status).color" :prepend-icon="inviteMeta(data.accessInvite.status).icon" size="small" variant="tonal">{{ inviteMeta(data.accessInvite.status).label }}</v-chip><v-chip v-else size="small" color="grey" variant="tonal">Nunca gerado</v-chip></div><div v-if="data.accessInvite" class="invite-status-details"><span>Gerado em <b>{{ formatDate(data.accessInvite.createdAt) }}</b></span><span v-if="data.accessInvite.status === 'used'">Utilizado em <b>{{ formatDate(data.accessInvite.usedAt) }}</b></span><span v-else-if="data.accessInvite.status === 'valid'">Expira em <b>{{ formatDate(data.accessInvite.expiresAt) }}</b></span><span v-else>Expirou em <b>{{ formatDate(data.accessInvite.expiresAt) }}</b></span></div><p v-else class="text-body-2 text-medium-emphasis mb-0">Ainda não foi criado nenhum convite por WhatsApp.</p></v-card><v-card class="soft-card pa-5"><div class="text-h6 font-weight-bold mb-2">Zona sensível</div><p class="text-body-2 text-medium-emphasis mb-4">Só é possível eliminar utilizadores sem histórico.</p><v-btn block color="error" variant="tonal" :disabled="Number(route.params.id) === auth.user.id" @click="remove">Eliminar utilizador</v-btn></v-card></v-col></v-row>
 
-      <v-dialog v-model="accessDialog" max-width="620"><v-card class="invite-dialog"><v-card-title class="d-flex align-center justify-space-between pa-6 pb-2"><div><div class="text-h5 font-weight-bold">Convite de acesso</div><div class="text-body-2 text-medium-emphasis">Válido por {{ accessValidityLabel }} e apenas para este utilizador.</div></div><v-btn icon="mdi-close" variant="text" aria-label="Fechar" @click="accessDialog = false" /></v-card-title><v-card-text class="pa-6"><v-alert type="info" variant="tonal" class="mb-5">O utilizador abre o link ou lê o QR Code e escolhe a própria password. A password atual não é alterada até o convite ser utilizado.</v-alert><div v-if="accessData" class="invite-share"><div class="invite-qr"><img v-if="qrDataUrl" :src="qrDataUrl" alt="QR Code do convite de acesso" width="220" height="220" /><v-btn size="small" variant="text" prepend-icon="mdi-download" @click="downloadQr">Descarregar QR</v-btn></div><div class="access-summary"><div><span>Utilizador</span><b>{{ accessData.username }}</b></div><div><span>Validade</span><b>{{ accessValidityLabel }} · utilização única</b></div><div><span>Link pessoal</span><b>{{ accessData.url }}</b></div><v-btn block variant="tonal" prepend-icon="mdi-content-copy" @click="copyInviteLink">Copiar link</v-btn></div></div></v-card-text><v-card-actions class="px-6 pb-6"><v-btn variant="text" @click="accessDialog = false">Fechar</v-btn><v-spacer/><v-btn color="success" prepend-icon="mdi-whatsapp" :loading="sharingAccess" @click="shareWhatsApp">Partilhar no WhatsApp</v-btn></v-card-actions></v-card></v-dialog>
+      <v-dialog v-model="accessDialog" max-width="620"><v-card class="invite-dialog"><DialogHead :subtitle="`Válido por ${accessValidityLabel} e apenas para este utilizador.`" @close="accessDialog = false">Convite de acesso</DialogHead><v-card-text><v-alert type="info" variant="tonal" class="mb-5">O utilizador abre o link ou lê o QR Code e escolhe a própria password. A password atual não é alterada até o convite ser utilizado.</v-alert><div v-if="accessData" class="invite-share"><div class="invite-qr"><img v-if="qrDataUrl" :src="qrDataUrl" alt="QR Code do convite de acesso" width="220" height="220" /><v-btn size="small" variant="text" prepend-icon="mdi-download" @click="downloadQr">Descarregar QR</v-btn></div><div class="access-summary"><div><span>Utilizador</span><b>{{ accessData.username }}</b></div><div><span>Validade</span><b>{{ accessValidityLabel }} · utilização única</b></div><div><span>Link pessoal</span><b>{{ accessData.url }}</b></div><v-btn block variant="tonal" prepend-icon="mdi-content-copy" @click="copyInviteLink">Copiar link</v-btn></div></div></v-card-text><v-card-actions><v-btn variant="text" @click="accessDialog = false">Fechar</v-btn><v-spacer/><v-btn variant="flat" color="success" prepend-icon="mdi-whatsapp" :loading="sharingAccess" @click="shareWhatsApp">Partilhar no WhatsApp</v-btn></v-card-actions></v-card></v-dialog>
     </template>
 
     <v-dialog v-model="inviteDurationDialog" max-width="480">
       <v-card>
-        <v-card-title class="d-flex align-center justify-space-between pa-6 pb-2">
-          <div>
-            <div class="text-h5 font-weight-bold">Gerar convite</div>
-            <div class="text-body-2 text-medium-emphasis">Escolha durante quanto tempo o link fica disponível.</div>
-          </div>
-          <v-btn icon="mdi-close" variant="text" aria-label="Fechar" @click="inviteDurationDialog = false" />
-        </v-card-title>
-        <v-card-text class="pa-6">
+        <DialogHead subtitle="Escolha durante quanto tempo o link fica disponível." @close="inviteDurationDialog = false">Gerar convite</DialogHead>
+        <v-card-text>
           <v-select v-model="inviteHours" :items="inviteDurationOptions" label="Validade do link" prepend-inner-icon="mdi-clock-outline" hide-details />
           <v-alert type="info" variant="tonal" density="compact" class="mt-4">O link é pessoal e só pode ser utilizado uma vez. Ao gerar, qualquer convite anterior deste utilizador deixa de funcionar.</v-alert>
         </v-card-text>
-        <v-card-actions class="px-6 pb-6">
+        <v-card-actions>
           <v-spacer />
           <v-btn variant="text" @click="inviteDurationDialog = false">Cancelar</v-btn>
-          <v-btn color="success" prepend-icon="mdi-link-plus" :loading="sendingAccess" @click="generateWhatsAppAccess">Gerar convite</v-btn>
+          <v-btn variant="flat" color="primary" prepend-icon="mdi-link-plus" :loading="sendingAccess" @click="generateWhatsAppAccess">Gerar convite</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
