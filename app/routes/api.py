@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..admin_business import AdminOrderDraftService, AdminStatisticsService, WarningService
 from ..access_invites import accept_access_invite, create_access_invite, get_access_invite
-from ..catalog import MAX_REFERENCE_LENGTH, REFERENCE_SCOPE_SEPARATOR, CatalogService, allocate_product_key, display_reference, find_catalog_product, normalize_qty_step, normalize_reference, normalize_season, split_csv_values, to_decimal
+from ..catalog import MAX_REFERENCE_LENGTH, REFERENCE_SCOPE_SEPARATOR, SEASONS_SETTING_KEY, CatalogService, allocate_product_key, custom_seasons, display_reference, find_catalog_product, normalize_qty_step, normalize_reference, resolve_season, season_options, split_csv_values, to_decimal
 from ..cloudflare_service import CloudflareService, CloudflareServiceError
 from ..cart_service import CartService
 from ..catalog_access import can_access_catalog, set_user_catalog_access, user_catalog_access
@@ -1366,6 +1366,11 @@ def catalog_navigation(db: Session = Depends(get_db), user: User = Depends(_api_
     return _json({'catalogs': result})
 
 
+@router.get('/catalog/seasons')
+def catalog_seasons(db: Session = Depends(get_db), user: User = Depends(_api_user)):
+    return _json({'seasons': season_options(db)})
+
+
 @router.get('/campaigns/active')
 def active_campaigns(db: Session = Depends(get_db), user: User = Depends(_api_user)):
     now = utcnow()
@@ -2061,6 +2066,54 @@ def admin_catalog(q: str | None = None, catalog: str | None = None, db: Session 
     })
 
 
+class SeasonInput(BaseModel):
+    label: str = Field(max_length=40)
+
+
+def _store_custom_seasons(db: Session, seasons: list[dict[str, str]]) -> None:
+    value = json.dumps(seasons, ensure_ascii=False)
+    setting = db.get(SiteSetting, SEASONS_SETTING_KEY)
+    if setting is None:
+        db.add(SiteSetting(key=SEASONS_SETTING_KEY, value=value))
+    else:
+        setting.value = value
+    db.commit()
+
+
+@router.post('/admin/seasons')
+def season_create(payload: SeasonInput, request: Request, db: Session = Depends(get_db), user: User = Depends(_api_admin)):
+    _csrf(request)
+    label = ' '.join(payload.label.split())
+    if not label:
+        raise HTTPException(status_code=400, detail='season_required')
+    options = season_options(db)
+    if any(item['label'].casefold() == label.casefold() for item in options):
+        raise HTTPException(status_code=409, detail='season_exists')
+    plain = unicodedata.normalize('NFKD', label).encode('ascii', 'ignore').decode('ascii').casefold()
+    base = re.sub(r'[^a-z0-9]+', '-', plain).strip('-')[:16].strip('-') or 'estacao'
+    taken = {item['value'] for item in options}
+    value = base
+    suffix = 2
+    while value in taken:
+        value = f'{base}-{suffix}'
+        suffix += 1
+    season = {'value': value, 'label': label}
+    _store_custom_seasons(db, [*custom_seasons(db), season])
+    return _json({'ok': True, 'season': season, 'seasons': season_options(db)}, status_code=201)
+
+
+@router.delete('/admin/seasons/{value}')
+def season_delete(value: str, request: Request, db: Session = Depends(get_db), user: User = Depends(_api_admin)):
+    _csrf(request)
+    seasons = custom_seasons(db)
+    if not any(item['value'] == value for item in seasons):
+        raise HTTPException(status_code=404, detail='season_not_found')
+    if db.scalar(select(func.count(Product.ref)).where(Product.season == value)):
+        raise HTTPException(status_code=409, detail='season_in_use')
+    _store_custom_seasons(db, [item for item in seasons if item['value'] != value])
+    return _json({'ok': True, 'seasons': season_options(db)})
+
+
 @router.get('/admin/campaigns')
 def admin_campaigns(db: Session = Depends(get_db), user: User = Depends(_api_admin)):
     rows = list(db.scalars(_campaign_query().order_by(Campaign.sort_order, desc(Campaign.id))).unique().all())
@@ -2390,7 +2443,7 @@ def _save_product_input(db: Session, payload: ProductInput, product: Product | N
     target.case_outer = payload.case_outer
     target.colors_json = split_csv_values(payload.colors)
     target.sizes_json = split_csv_values(payload.sizes)
-    target.season = normalize_season(payload.season)
+    target.season = resolve_season(db, payload.season)
     target.quantity_step = payload.quantity_step
     metadata = dict(target.metadata_json or {})
     metadata['quick_quantities'] = sorted({int(value) for value in payload.quick_quantities if int(value) > 0})[:4]
@@ -2629,6 +2682,11 @@ def product_import_commit(payload: ProductImportCommitInput, request: Request, d
             if existing is not None and not payload.update_existing:
                 skipped += 1
                 continue
+            # Import files carry no season: keep the one chosen on the site, and use N/A outside clothing.
+            if existing is not None:
+                row.season = existing.season
+            elif normalize_reference(row.catalog_slug).casefold() not in {'', 'villas', 'interpilhas'}:
+                row.season = 'na'
             before = _product_import_state(existing)
             saved = _save_product_input(db, row, existing, commit=False)
             changes.append({'ref': saved.ref, 'before': before, 'after': _product_import_state(saved)})

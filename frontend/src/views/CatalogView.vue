@@ -2,11 +2,14 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, errorMessage } from '../services/api'
+import SeasonSelect from '../components/SeasonSelect.vue'
+import SlideBar from '../components/SlideBar.vue'
 import ProductEditDialog from '../components/ProductEditDialog.vue'
 import ProductPreviewDialog from '../components/ProductPreviewDialog.vue'
 import { useAuthStore } from '../stores/auth'
 import { useCartStore } from '../stores/cart'
 import { useFeedbackStore } from '../stores/feedback'
+import { useSeasons } from '../composables/useSeasons'
 import { useTablet } from '../composables/useTablet'
 
 const route = useRoute()
@@ -15,6 +18,7 @@ const auth = useAuthStore()
 const feedback = useFeedbackStore()
 const cart = useCartStore()
 const { tabletLandscape } = useTablet()
+const { seasons, loadSeasons } = useSeasons()
 const result = ref({ items: [], categories: [], catalogs: [], filters: { brands: [], families: [] }, total: 0, pages: 1, page: 1, catalog: null })
 const loading = ref(false)
 const searchOpen = ref(false)
@@ -44,10 +48,12 @@ const isInterpilhas = computed(() => catalogSlug.value === 'interpilhas')
 const activeCatalog = computed(() => catalogSlug.value === 'interpilhas'
   ? { ...(result.value.catalog || {}), slug: 'interpilhas', label: 'Utilidades' }
   : result.value.catalog || result.value.catalogs.find(item => item.slug === catalogSlug.value) || { slug: 'villas', label: 'Villas' })
-const topCategories = computed(() => result.value.categories.filter(category => !category.parentSlug))
-const subcategories = computed(() => filters.category
-  ? result.value.categories.filter(category => category.parentSlug === filters.category)
-  : [])
+const visibleCategories = computed(() => result.value.categories.filter(category => category.visibleOnSite !== false))
+const topCategories = computed(() => visibleCategories.value.filter(category => !category.parentSlug))
+// A catalogue with a single main category goes straight to its subcategories.
+const openCategory = computed(() => filters.category || (topCategories.value.length === 1 ? topCategories.value[0].slug : null))
+const subcategories = computed(() => openCategory.value ? visibleCategories.value.filter(category => category.parentSlug === openCategory.value) : [])
+const slideItems = (categories, title) => [{ value: null, title, icon: 'mdi-view-grid-outline' }, ...categories.map(category => ({ value: category.slug, title: category.label, icon: categoryIcon(category) }))]
 const selectedTopCategory = computed(() => topCategories.value.find(category => category.slug === filters.category) || null)
 const activeFilterCount = computed(() => [
   filters.subcategory,
@@ -58,7 +64,6 @@ const activeFilterCount = computed(() => [
 ].filter(Boolean).length)
 const brands = computed(() => [{ title: 'Todas as marcas', value: null }, ...(result.value.filters?.brands || []).map(value => ({ title: value, value }))])
 const families = computed(() => [{ title: 'Todas as famílias', value: null }, ...(result.value.filters?.families || []).map(value => ({ title: value, value }))])
-const seasons = [{ title: 'Todas as estações', value: null }, { title: 'Todo o ano', value: 'ambos' }, { title: 'Inverno', value: 'inverno' }, { title: 'Verão', value: 'verao' }]
 const sorts = [{ title: 'Referência', value: 'ref_asc' }, { title: 'Nome A–Z', value: 'name_asc' }, { title: 'Preço crescente', value: 'price_asc' }, { title: 'Preço decrescente', value: 'price_desc' }]
 const categoryIcons = {
   'interpilhas-pilhas': 'mdi-battery-charging-medium',
@@ -160,8 +165,9 @@ function normalizeQuantity(product) {
   const value = Number(choice.quantity)
   choice.quantity = Number.isFinite(value) ? Math.max(step, Math.round(value / step) * step) : step
 }
-function seasonMeta(season) {
-  return ({ inverno: { label: 'Inverno', icon: 'mdi-snowflake' }, verao: { label: 'Verão', icon: 'mdi-white-balance-sunny' }, ambos: { label: 'Todo o ano', icon: 'mdi-calendar-check-outline' } }[season] || { label: season, icon: 'mdi-calendar-outline' })
+const seasonIcons = { inverno: 'mdi-snowflake', verao: 'mdi-white-balance-sunny', ambos: 'mdi-calendar-check-outline' }
+function seasonMeta(value) {
+  return { label: seasons.value.find(item => item.value === value)?.label || value, icon: seasonIcons[value] || 'mdi-calendar-outline' }
 }
 async function add(product) {
   const key = selectionKey(product)
@@ -193,10 +199,14 @@ function selectCategory(category) {
   router.replace({ path: route.path, query })
 }
 function selectSubcategory(subcategory) {
-  filters.subcategory = subcategory
+  const category = openCategory.value
   const query = { ...route.query }
-  if (subcategory) query.subcategoria = subcategory
-  else delete query.subcategoria
+  if (subcategory) {
+    query.categoria = isInterpilhas.value ? publicCategoryKeys[category] || category : category
+    query.subcategoria = subcategory
+  } else delete query.subcategoria
+  filters.category = category
+  filters.subcategory = subcategory
   router.replace({ path: route.path, query })
 }
 
@@ -212,7 +222,7 @@ watch(() => [route.query.categoria, route.query.subcategoria], ([category, subca
   filters.subcategory = subcategoryFromRoute(subcategory)
   filters.page = 1
 })
-onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
+onMounted(() => { loadSeasons().catch(() => {}); load(); cart.load(catalogSlug.value).catch(() => {}) })
 </script>
 
 <template>
@@ -226,14 +236,8 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
       <v-btn :to="`/carrinho/${publicCatalogSlug}`" color="primary" prepend-icon="mdi-cart-outline">Ver carrinho ({{ cart.carts[catalogSlug]?.units || 0 }})</v-btn>
     </div>
 
-    <div v-if="!isInterpilhas && topCategories.length" class="category-shortcuts mb-5" aria-label="Categorias principais">
-      <v-btn :variant="filters.category ? 'tonal' : 'flat'" :color="filters.category ? undefined : 'primary'" prepend-icon="mdi-view-grid-outline" @click="selectCategory(null)">Todos</v-btn>
-      <v-btn v-for="category in topCategories" :key="category.slug" :variant="filters.category === category.slug ? 'flat' : 'tonal'" :color="filters.category === category.slug ? 'primary' : undefined" :prepend-icon="categoryIcon(category)" @click="selectCategory(category.slug)">{{ category.label }}</v-btn>
-    </div>
-    <div v-if="subcategories.length" class="subcategory-shortcuts mb-5" aria-label="Subcategorias">
-      <v-btn :variant="filters.subcategory ? 'tonal' : 'flat'" :color="filters.subcategory ? undefined : 'secondary'" prepend-icon="mdi-view-grid-outline" @click="selectSubcategory(null)">Todas</v-btn>
-      <v-btn v-for="subcategory in subcategories" :key="subcategory.slug" :variant="filters.subcategory === subcategory.slug ? 'flat' : 'tonal'" :color="filters.subcategory === subcategory.slug ? 'secondary' : undefined" :prepend-icon="categoryIcon(subcategory)" @click="selectSubcategory(subcategory.slug)">{{ subcategory.label }}</v-btn>
-    </div>
+    <SlideBar v-if="topCategories.length > 1" class="mb-4" label="Categorias" :items="slideItems(topCategories, 'Todos')" :model-value="filters.category" @update:model-value="selectCategory" />
+    <SlideBar v-if="subcategories.length" class="mb-5" label="Subcategorias" secondary :items="slideItems(subcategories, 'Todas')" :model-value="filters.subcategory" @update:model-value="selectSubcategory" />
 
     <div class="catalog-tools mb-6">
       <div class="catalog-tool-actions">
@@ -258,7 +262,7 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
             <v-col v-if="subcategories.length" cols="12" sm="6"><v-select v-model="filters.subcategory" clearable label="Subcategoria" :items="subcategories" item-title="label" item-value="slug" @update:model-value="selectSubcategory" /></v-col>
             <v-col v-if="isInterpilhas" cols="12" sm="6"><v-select v-model="filters.brand" label="Marca" :items="brands" /></v-col>
             <v-col v-if="isInterpilhas && result.filters?.families?.length" cols="12" sm="6"><v-select v-model="filters.family" label="Família" :items="families" /></v-col>
-            <v-col v-if="!isInterpilhas" cols="12" sm="6"><v-select v-model="filters.season" label="Estação" :items="seasons" /></v-col>
+            <v-col v-if="!isInterpilhas" cols="12" sm="6"><SeasonSelect v-model="filters.season" filter /></v-col>
             <v-col cols="12" sm="6"><v-select v-model="filters.sort" label="Ordenar" :items="sorts" /></v-col>
           </v-row>
         </v-card-text>
@@ -287,8 +291,8 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
             <div class="d-flex align-center justify-space-between ga-2 mb-1"><div class="text-caption text-medium-emphasis">{{ $displayRef(product.ref) }} · {{ product.categoryLabel }}</div><v-chip v-if="product.brand" size="x-small" variant="tonal" color="primary">{{ product.brand }}</v-chip></div>
             <router-link :to="productPath(product)" class="catalog-product-name text-subtitle-1 font-weight-bold mt-1">{{ product.name }}</router-link>
             <div class="d-flex flex-wrap justify-space-between align-end ga-2 mt-3 mb-3">
-              <v-chip v-if="!isInterpilhas" size="small" variant="tonal" :prepend-icon="seasonMeta(product.season).icon">{{ seasonMeta(product.season).label }}</v-chip>
-              <span v-else class="text-caption text-medium-emphasis">{{ product.family || product.type }}</span>
+              <v-chip v-if="!isInterpilhas && product.season !== 'na'" size="small" variant="tonal" :prepend-icon="seasonMeta(product.season).icon">{{ seasonMeta(product.season).label }}</v-chip>
+              <span v-else-if="isInterpilhas" class="text-caption text-medium-emphasis">{{ product.family || product.type }}</span>
               <span class="price-stack text-right">
                 <small v-if="product.promotion" class="original-price">{{ originalMainPrice(product) }} €</small>
                 <strong class="text-h6 font-weight-black price-number">{{ mainPrice(product) }} €</strong>
@@ -344,8 +348,6 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
 </template>
 
 <style scoped>
-.category-shortcuts { display: flex; flex-wrap: wrap; gap: 10px; }
-.subcategory-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 8px; }
 .catalog-tools { align-items: flex-start; display: flex; flex-direction: column; gap: 12px; }
 .catalog-tool-actions { align-items: center; display: flex; gap: 10px; }
 .catalog-search { max-width: 720px; width: 100%; }

@@ -105,6 +105,10 @@ html[data-device="tablet"] .page { padding-inline: clamp(24px, 3.5vw, 48px); }
 .v-dialog .v-card > .v-card-text { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 28px; scrollbar-width: thin; }
 .v-dialog .v-card > .v-card-actions { border-top: 1px solid rgba(var(--v-theme-on-surface), .09); flex: 0 0 auto; gap: 10px; min-height: 0; padding: 14px 28px; }
 .v-dialog .v-card-actions .v-btn { font-weight: 600; margin: 0; min-height: 48px; padding-inline: 22px; }
+@media (max-width: 480px) {
+  .v-dialog .v-card > .v-card-actions { padding-inline: 16px; }
+  .v-dialog .v-card-actions .v-btn { padding-inline: 14px; }
+}
 .v-dialog .form-section { font-weight: 700; padding-bottom: 6px; }
 .v-dialog .form-section:not(:first-child) { margin-top: 10px; }
 .v-dialog .v-switch .v-input__control { border: 1px solid rgba(var(--v-theme-on-surface), .14); border-radius: var(--site-control-radius); padding: 2px 14px 2px 16px; }

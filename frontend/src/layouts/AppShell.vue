@@ -8,6 +8,7 @@ import { useTablet } from '../composables/useTablet'
 import { api } from '../services/api'
 import BrandLogo from '../components/BrandLogo.vue'
 import CatalogNavigation from '../components/CatalogNavigation.vue'
+import { catalogMenu } from '../utils/catalogMenu'
 
 const route = useRoute(); const router = useRouter(); const auth = useAuthStore(); const cart = useCartStore(); const feedback = useFeedbackStore()
 const { mobile, touch, isTablet } = useTablet(); const drawer = ref(!mobile.value && !isTablet.value)
@@ -34,8 +35,6 @@ const emailLabel = computed(() => emailOnline.value === true ? 'Email operaciona
 const userRoleLabel = computed(() => auth.user?.role === 'admin' ? 'Administrador' : auth.user?.role === 'developer' ? 'Developer' : auth.user?.companyName || 'Cliente')
 const themeModes = [{ value: 'light', title: 'Claro', icon: 'mdi-white-balance-sunny' }, { value: 'dark', title: 'Escuro', icon: 'mdi-weather-night' }, { value: 'system', title: 'Auto', icon: 'mdi-theme-light-dark' }]
 const userInitials = computed(() => String(auth.user?.fullName || auth.user?.username || 'U').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase())
-const utilityCategoryKeys = { 'interpilhas-pilhas': 'pilhas', 'interpilhas-ambientadores': 'ambientadores', 'interpilhas-colas-adesivos': 'colas' }
-const utilityCategoryIcons = { 'interpilhas-pilhas': 'mdi-battery-charging-medium', 'interpilhas-ambientadores': 'mdi-spray-bottle', 'interpilhas-colas-adesivos': 'mdi-bottle-tonic-outline' }
 const catalogGroups = computed(() => {
   const catalogs = navigationCatalogs.value.length
     ? navigationCatalogs.value
@@ -44,27 +43,7 @@ const catalogGroups = computed(() => {
   if (activeCampaignCount.value > 0) groups.push({
     key: 'campaigns', title: 'Campanhas', icon: 'mdi-sale-outline', to: '/', allTitle: 'Ver campanhas', children: [],
   })
-  for (const catalog of catalogs) {
-    if (catalog.slug === 'villas') {
-      groups.push({
-        key: 'villas', title: 'Villas', icon: 'mdi-hanger', to: '/catalogo/villas', allTitle: 'Ver todos',
-        children: (catalog.categories || []).map(category => ({ key: category.slug, title: category.label, icon: category.icon || 'mdi-tag-outline', to: { path: '/catalogo/villas', query: { categoria: category.slug } } })),
-      })
-      continue
-    }
-    if (catalog.slug === 'interpilhas') for (const category of catalog.categories || []) {
-      const publicKey = utilityCategoryKeys[category.slug] || category.slug
-      groups.push({
-        key: category.slug, title: category.label, icon: category.icon || utilityCategoryIcons[category.slug] || 'mdi-shape-outline',
-        to: { path: '/catalogo/utilidades', query: { categoria: publicKey } }, allTitle: 'Ver todos',
-        children: (category.children || []).map(child => ({ key: child.slug, title: child.label, icon: child.icon || 'mdi-chevron-right', to: { path: '/catalogo/utilidades', query: { categoria: publicKey, subcategoria: child.slug } } })),
-      })
-    }
-    if (catalog.slug !== 'interpilhas') groups.push({
-      key: catalog.slug, title: catalog.label, icon: catalog.icon || 'mdi-bookshelf', to: `/catalogo/${catalog.slug}`, allTitle: 'Ver todos',
-      children: (catalog.categories || []).map(category => ({ key: category.slug, title: category.label, icon: category.icon || 'mdi-tag-outline', to: { path: `/catalogo/${catalog.slug}`, query: { categoria: category.slug } } })),
-    })
-  }
+  groups.push(...catalogMenu(catalogs))
   return groups
 })
 const cartCatalog = computed(() => {
@@ -163,7 +142,7 @@ async function respondUpdateAnnouncement(action) {
   } catch { feedback.show('Não foi possível confirmar a leitura do aviso.', 'error') }
   finally { acknowledgingAnnouncement.value = false }
 }
-async function refreshCatalogNavigation() { try { navigationCatalogs.value = (await api.get('/catalog/navigation')).data.catalogs || [] } catch { navigationCatalogs.value = [] } }
+async function refreshCatalogNavigation() { try { navigationCatalogs.value = (await api.get('/catalog/navigation')).data.catalogs || [] } catch { /* keep the menu already shown */ } }
 async function refreshAppearanceAccess() {
   try {
     const themeSettings = (await api.get('/site/theme')).data.theme || {}
@@ -213,7 +192,10 @@ async function installPortal() {
   installPrompt.value = null
 }
 watch(() => route.path, openCurrentSection, { immediate: true })
-watch(drawer, value => { if (value && compactNavigation.value) openCurrentSection() })
+watch(drawer, value => { if (value && compactNavigation.value) { openCurrentSection(); if (editsCatalogs(route.path)) refreshCatalogNavigation() } })
+// Products, categories and catalogues changed by the administrator reach the menu without a reload.
+const editsCatalogs = path => /^\/admin\/(produtos|categorias|catalogos)/.test(path)
+watch(() => route.path, (_, previous) => { if (auth.isAdmin && editsCatalogs(previous)) refreshCatalogNavigation() })
 watch([mobile, isTablet], ([isMobile, tablet]) => {
   drawer.value = !(isMobile || tablet)
 })

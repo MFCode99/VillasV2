@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from ..authz import require_admin
-from ..catalog import CatalogService, normalize_qty_step, normalize_reference, normalize_season, split_csv_values, to_decimal
+from ..catalog import CatalogService, normalize_qty_step, normalize_reference, resolve_season, split_csv_values, to_decimal
 from ..dependencies import get_db
 from ..config import get_settings
 from ..media import save_uploaded_product_image
@@ -69,7 +69,7 @@ def _save_product(db: Session, *, ref: str, name: str, product_type: str, catego
     product.pvp = None if pvp in (None, '') else to_decimal(pvp)
     product.colors_json = split_csv_values(colors)
     product.sizes_json = split_csv_values(sizes)
-    product.season = normalize_season(season)
+    product.season = resolve_season(db, season)
     product.quantity_step = normalize_qty_step(qtd_step)
     product.sort_order = int(sort_order or 0)
     product.active = active

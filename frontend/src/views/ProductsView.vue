@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import SeasonSelect from '../components/SeasonSelect.vue'
 import ProductPreviewDialog from '../components/ProductPreviewDialog.vue'
 import { api, errorMessage } from '../services/api'
 import { formatMoney } from '../utils/money'
@@ -132,6 +133,7 @@ watch(() => form.catalog_slug, slug => {
   const selected = categoryMap.value[form.category_slug]
   if (selected && selected.catalogSlug !== slug) form.category_slug = null
   if (slug === 'interpilhas') form.season = 'ambos'
+  else if (!editing.value) form.season = slug === 'villas' ? 'ambos' : 'na'
 })
 onMounted(load)
 </script>
@@ -194,7 +196,7 @@ onMounted(load)
             <v-col cols="12" class="form-section" v-if="!isInterpilhasForm">Preço e quantidades</v-col>
             <v-col cols="6" sm="3"><v-text-field v-model="form.price" type="number" :step="isInterpilhasForm ? '0.001' : '0.01'" label="Preço final s/ IVA" /></v-col>
             <v-col cols="6" sm="3"><v-text-field v-model="form.pvp" type="number" step="0.01" label="PVP" /></v-col>
-            <v-col v-if="!isInterpilhasForm" cols="6" sm="3"><v-select v-model="form.season" label="Estação" :items="[{ title: 'Todo o ano', value: 'ambos' }, { title: 'Inverno', value: 'inverno' }, { title: 'Verão', value: 'verao' }]" /></v-col>
+            <v-col v-if="!isInterpilhasForm" cols="6" sm="3"><SeasonSelect v-model="form.season" /></v-col>
             <v-col cols="6" sm="3"><v-text-field v-model.number="form.quantity_step" type="number" min="1" label="Múltiplo" /></v-col>
             <v-col cols="12" sm="6"><v-combobox v-model="form.quick_quantities" multiple chips closable-chips label="Atalhos de quantidade" hint="Valores em unidades, por exemplo 12, 24 e 144." persistent-hint /></v-col>
             <v-col v-if="!isInterpilhasForm" cols="12" sm="6"><v-combobox v-model="form.colors" multiple chips label="Cores" /></v-col>

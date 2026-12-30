@@ -18,10 +18,11 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, aliased, selectinload
 
 from .config import Settings
-from .models import Catalog, Category, Product
+from .models import Catalog, Category, Product, SiteSetting
 
 MONEY_QUANT = Decimal('0.01')
-VALID_SEASONS = {'ambos', 'inverno', 'verao'}
+BASE_SEASONS = (('ambos', 'Todo o ano'), ('inverno', 'Inverno'), ('verao', 'Verão'), ('na', 'N/A'))
+SEASONS_SETTING_KEY = 'catalog.seasons'
 # Product.ref is the site-wide key. When a second catalogue reuses a supplier
 # reference its key becomes REF~~catalogue; people only ever see REF.
 REFERENCE_SCOPE_SEPARATOR = '~~'
@@ -75,7 +76,33 @@ def normalize_season(value: str | None) -> str:
         return 'inverno'
     if normalized in {'verao', 'summer'}:
         return 'verao'
+    if normalized in {'na', 'n/a'}:
+        return 'na'
     return 'ambos'
+
+
+def custom_seasons(db: Session) -> list[dict[str, str]]:
+    setting = db.get(SiteSetting, SEASONS_SETTING_KEY)
+    try:
+        stored = json.loads(setting.value) if setting is not None else []
+    except (TypeError, ValueError):
+        return []
+    return [{'value': str(item['value']), 'label': str(item['label'])} for item in stored if isinstance(item, dict) and item.get('value') and item.get('label')]
+
+
+def season_options(db: Session) -> list[dict[str, Any]]:
+    return [
+        *({'value': value, 'label': label, 'custom': False} for value, label in BASE_SEASONS),
+        *({**item, 'custom': True} for item in custom_seasons(db)),
+    ]
+
+
+def resolve_season(db: Session, value: str | None) -> str:
+    """Like normalize_season, but also accepts the seasons added by the administrator."""
+    candidate = normalize_text(value).casefold()
+    if any(item['value'] == candidate for item in custom_seasons(db)):
+        return candidate
+    return normalize_season(value)
 
 
 def normalize_qty_step(value: Any, default: int = 12) -> int:
@@ -319,7 +346,7 @@ class CatalogService:
         if family:
             stmt = stmt.where(func.lower(Product.family) == normalize_text(family).casefold())
         if season:
-            stmt = stmt.where(Product.season == normalize_season(season))
+            stmt = stmt.where(Product.season == resolve_season(db, season))
         if ref:
             ref_value = normalize_reference(ref)
             stmt = stmt.where(or_(Product.ref == ref_value, Product.ref.startswith(f'{ref_value}{REFERENCE_SCOPE_SEPARATOR}', autoescape=True)))

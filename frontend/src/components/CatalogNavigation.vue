@@ -41,7 +41,7 @@ watch(activeGroup, value => { if (value) opened.value = [value] }, { immediate: 
           <v-list-item :to="group.to" :active="exactActive(group.to)" :title="group.allTitle || 'Ver todos'" :aria-label="group.allTitle || 'Ver todos'" :color="dark ? 'secondary' : 'primary'" rounded="lg" class="catalog-child catalog-child-all" @click="emit('navigate')">
             <template #prepend><v-icon size="16">mdi-view-grid-outline</v-icon></template>
           </v-list-item>
-          <v-list-item v-for="child in group.children" :key="child.key" :to="child.to" :active="exactActive(child.to)" :title="child.title" :aria-label="child.title" :color="dark ? 'secondary' : 'primary'" rounded="lg" class="catalog-child" @click="emit('navigate')">
+          <v-list-item v-for="child in group.children" :key="child.key" :to="child.to" :active="exactActive(child.to)" :title="child.title" :aria-label="child.title" :color="dark ? 'secondary' : 'primary'" rounded="lg" class="catalog-child" :class="{ 'is-parent': child.parent, 'is-nested': child.nested }" @click="emit('navigate')">
             <template #prepend><v-icon size="16" aria-hidden="true">{{ child.icon || 'mdi-tag-outline' }}</v-icon></template>
           </v-list-item>
         </div>
@@ -66,6 +66,8 @@ watch(activeGroup, value => { if (value) opened.value = [value] }, { immediate: 
 .catalog-child :deep(.v-list-item__prepend .v-icon) { opacity: .56; }
 .catalog-child :deep(.v-list-item-title) { font-size: .9rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .catalog-child-all :deep(.v-list-item-title) { font-weight: 650; }
+.catalog-child.is-parent :deep(.v-list-item-title) { font-weight: 650; }
+.catalog-child.is-nested { margin-left: 18px; }
 .catalog-child.v-list-item--active { font-weight: 700; }
 .catalog-child.v-list-item--active :deep(.v-list-item__prepend .v-icon) { opacity: 1; }
 .catalog-navigation.is-comfortable .catalog-group { min-height: 50px; }
