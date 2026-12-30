@@ -564,7 +564,7 @@ def test_order_pdf_paginates_large_orders_and_repeats_table_header():
     assert len(reader.pages) >= 3
     for page in reader.pages:
         text = page.extract_text() or ''
-        assert 'VITOR GOUVEIA' in text
+        assert 'Vitor Gouveia' in text
         assert 'Página' in text
 
 

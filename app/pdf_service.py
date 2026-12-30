@@ -14,17 +14,20 @@ from reportlab.lib.units import mm
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import BaseDocTemplate, Frame, KeepTogether, LongTable, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
+from .brand_logo import draw_mark, draw_wordmark
 from .catalog import display_reference, normalize_choice_text
 from .pdf_layout import normalize_pdf_layout
 from .security import public_order_number
 
 
-NAVY = colors.HexColor('#17243D')
-GOLD = colors.HexColor('#C6A15B')
-INK = colors.HexColor('#253147')
-MUTED = colors.HexColor('#6F7888')
-LINE = colors.HexColor('#DFE4EC')
-PALE = colors.HexColor('#F4F6F9')
+# Same palette as the portal's "Atlântico" theme.
+PETROL = colors.HexColor('#1D4651')
+COPPER_LIGHT = colors.HexColor('#D9A27E')
+COPPER_PALE = colors.HexColor('#F4E7DE')
+INK = colors.HexColor('#24363B')
+MUTED = colors.HexColor('#5F7076')
+LINE = colors.HexColor('#DCE3E4')
+PALE = colors.HexColor('#F3F5F4')
 WHITE = colors.white
 GREEN = colors.HexColor('#2E7D61')
 AMBER = colors.HexColor('#B77822')
@@ -181,22 +184,22 @@ def _priced_styles(layout: dict[str, Any]):
     def size(value: float) -> float:
         return round(value * scale, 2)
     return {
-        'title': ParagraphStyle('PricedOrderTitle', parent=styles['Heading1'], fontName='Helvetica-Bold', fontSize=size(20), leading=size(23), textColor=NAVY, spaceAfter=3),
+        'title': ParagraphStyle('PricedOrderTitle', parent=styles['Heading1'], fontName='Helvetica-Bold', fontSize=size(20), leading=size(23), textColor=PETROL, spaceAfter=3),
         'subtitle': ParagraphStyle('PricedOrderSubtitle', parent=styles['Normal'], fontName='Helvetica', fontSize=size(8.5), leading=size(12), textColor=MUTED),
-        'section': ParagraphStyle('PricedOrderSection', parent=styles['Heading2'], fontName='Helvetica-Bold', fontSize=size(10), leading=size(13), textColor=NAVY, spaceBefore=4, spaceAfter=7),
+        'section': ParagraphStyle('PricedOrderSection', parent=styles['Heading2'], fontName='Helvetica-Bold', fontSize=size(10), leading=size(13), textColor=PETROL, spaceBefore=4, spaceAfter=7),
         'body': ParagraphStyle('PricedOrderBody', parent=styles['Normal'], fontName='Helvetica', fontSize=size(8.5), leading=size(12), textColor=INK),
         'body_bold': ParagraphStyle('PricedOrderBodyBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(8.5), leading=size(12), textColor=INK),
         'customer': ParagraphStyle('PricedOrderCustomer', parent=styles['Normal'], fontName='Helvetica', fontSize=size(8.3), leading=size(10.5), textColor=INK),
         'customer_bold': ParagraphStyle('PricedOrderCustomerBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(8.5), leading=size(10.8), textColor=INK),
         'small': ParagraphStyle('PricedOrderSmall', parent=styles['Normal'], fontName='Helvetica', fontSize=size(7.2), leading=size(9.5), textColor=MUTED),
-        'category': ParagraphStyle('PricedOrderCategory', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(9), leading=size(11), textColor=NAVY),
+        'category': ParagraphStyle('PricedOrderCategory', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(9), leading=size(11), textColor=PETROL),
         'table_header': ParagraphStyle('PricedOrderTableHeader', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(7.2), leading=size(9.5), textColor=WHITE),
         'table': ParagraphStyle('PricedOrderTable', parent=styles['Normal'], fontName='Helvetica', fontSize=size(7.4), leading=size(9.5), textColor=INK),
         'table_bold': ParagraphStyle('PricedOrderTableBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(7.4), leading=size(9.5), textColor=INK),
         'table_right': ParagraphStyle('PricedOrderTableRight', parent=styles['Normal'], fontName='Helvetica', fontSize=size(7.4), leading=size(9.5), textColor=INK, alignment=TA_RIGHT),
         'table_center': ParagraphStyle('PricedOrderTableCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=size(7.4), leading=size(9.5), textColor=INK, alignment=TA_CENTER),
-        'total_label': ParagraphStyle('PricedOrderTotalLabel', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(9), textColor=NAVY, alignment=TA_RIGHT),
-        'total': ParagraphStyle('PricedOrderTotal', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(13), textColor=NAVY, alignment=TA_RIGHT),
+        'total_label': ParagraphStyle('PricedOrderTotalLabel', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(9), textColor=PETROL, alignment=TA_RIGHT),
+        'total': ParagraphStyle('PricedOrderTotal', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(13), textColor=PETROL, alignment=TA_RIGHT),
     }
 
 
@@ -206,20 +209,20 @@ def _no_price_styles(layout: dict[str, Any]):
     def size(value: float) -> float:
         return round(value * scale, 2)
     return {
-        'title': ParagraphStyle('NoPriceOrderTitle', parent=styles['Heading1'], fontName='Helvetica-Bold', fontSize=size(21), leading=size(24), textColor=NAVY, spaceAfter=3),
+        'title': ParagraphStyle('NoPriceOrderTitle', parent=styles['Heading1'], fontName='Helvetica-Bold', fontSize=size(21), leading=size(24), textColor=PETROL, spaceAfter=3),
         'subtitle': ParagraphStyle('NoPriceOrderSubtitle', parent=styles['Normal'], fontName='Helvetica', fontSize=size(9.5), leading=size(13), textColor=MUTED),
-        'section': ParagraphStyle('NoPriceOrderSection', parent=styles['Heading2'], fontName='Helvetica-Bold', fontSize=size(11.5), leading=size(14), textColor=NAVY, spaceBefore=4, spaceAfter=7),
+        'section': ParagraphStyle('NoPriceOrderSection', parent=styles['Heading2'], fontName='Helvetica-Bold', fontSize=size(11.5), leading=size(14), textColor=PETROL, spaceBefore=4, spaceAfter=7),
         'body': ParagraphStyle('NoPriceOrderBody', parent=styles['Normal'], fontName='Helvetica', fontSize=size(9.5), leading=size(13.5), textColor=INK),
         'body_bold': ParagraphStyle('NoPriceOrderBodyBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(9.5), leading=size(13.5), textColor=INK),
         'customer': ParagraphStyle('NoPriceOrderCustomer', parent=styles['Normal'], fontName='Helvetica', fontSize=size(8.3), leading=size(10.5), textColor=INK),
         'customer_bold': ParagraphStyle('NoPriceOrderCustomerBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(8.5), leading=size(10.8), textColor=INK),
         'small': ParagraphStyle('NoPriceOrderSmall', parent=styles['Normal'], fontName='Helvetica', fontSize=size(8.2), leading=size(10.5), textColor=MUTED),
-        'category': ParagraphStyle('NoPriceOrderCategory', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(10), leading=size(12), textColor=NAVY),
+        'category': ParagraphStyle('NoPriceOrderCategory', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(10), leading=size(12), textColor=PETROL),
         'table_header': ParagraphStyle('NoPriceOrderTableHeader', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(8.1), leading=size(10.5), textColor=WHITE),
         'table': ParagraphStyle('NoPriceOrderTable', parent=styles['Normal'], fontName='Helvetica', fontSize=size(8.8), leading=size(11.5), textColor=INK),
         'table_bold': ParagraphStyle('NoPriceOrderTableBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(8.8), leading=size(11.5), textColor=INK),
         'table_center': ParagraphStyle('NoPriceOrderTableCenter', parent=styles['Normal'], fontName='Helvetica', fontSize=size(8.8), leading=size(11.5), textColor=INK, alignment=TA_CENTER),
-        'total': ParagraphStyle('NoPriceOrderTotal', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(14), textColor=NAVY, alignment=TA_RIGHT),
+        'total': ParagraphStyle('NoPriceOrderTotal', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=size(14), textColor=PETROL, alignment=TA_RIGHT),
     }
 
 
@@ -239,7 +242,7 @@ def _priced_customer_block(order: dict[str, Any], styles: dict[str, ParagraphSty
     if company:
         left.extend([Spacer(1, .8 * mm), Paragraph(_text(company), styles['body'])])
     if nif:
-        left.extend([Spacer(1, .8 * mm), Paragraph(f'<font color="#6F7888">NIF</font>  {_text(nif)}', styles['body'])])
+        left.extend([Spacer(1, .8 * mm), Paragraph(f'<font color="#5F7076">NIF</font>  {_text(nif)}', styles['body'])])
     contact_lines = [part for part in [email, phone] if part]
     right = [Paragraph('CONTACTO E ENTREGA', styles['small']), Spacer(1, 1.5 * mm)]
     if contact_lines:
@@ -272,7 +275,7 @@ def _no_price_customer_block(order: dict[str, Any], styles: dict[str, ParagraphS
     if company:
         left.extend([Spacer(1, .2 * mm), Paragraph(_text(company), styles['customer'])])
     if nif:
-        left.extend([Spacer(1, .2 * mm), Paragraph(f'<font color="#6F7888">NIF</font>  {_text(nif)}', styles['customer'])])
+        left.extend([Spacer(1, .2 * mm), Paragraph(f'<font color="#5F7076">NIF</font>  {_text(nif)}', styles['customer'])])
     if layout['showCustomer']:
         columns.append(left)
     contact_lines = [part for part in [email, phone] if part]
@@ -332,7 +335,7 @@ def _priced_items_table(order: dict[str, Any], styles: dict[str, ParagraphStyle]
             data.append([Paragraph(_text(category).upper(), styles['category'])] + [''] * (len(headers) - 1))
             previous_category = category
         row = [
-            Paragraph(_text(item.get('ref')) or '-', styles['table_bold']),
+            Paragraph(_text(display_reference(str(item.get('ref') or ''))) or '-', styles['table_bold']),
         ]
         if layout['blankColumn']:
             row.append('')
@@ -356,7 +359,7 @@ def _priced_items_table(order: dict[str, Any], styles: dict[str, ParagraphStyle]
         data.append([Paragraph('Sem artigos.', styles['table'])] + [''] * (len(headers) - 1))
     table = LongTable(data, colWidths=widths, repeatRows=1, hAlign='LEFT')
     commands = [
-        ('BACKGROUND', (0, 0), (-1, 0), NAVY), ('TEXTCOLOR', (0, 0), (-1, 0), WHITE),
+        ('BACKGROUND', (0, 0), (-1, 0), PETROL), ('TEXTCOLOR', (0, 0), (-1, 0), WHITE),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('GRID', (0, 0), (-1, -1), .45, LINE),
         ('LEFTPADDING', (0, 0), (-1, -1), 2.5 * mm), ('RIGHTPADDING', (0, 0), (-1, -1), 2.5 * mm),
         ('TOPPADDING', (0, 0), (-1, 0), 3 * mm), ('BOTTOMPADDING', (0, 0), (-1, 0), 3 * mm),
@@ -364,8 +367,8 @@ def _priced_items_table(order: dict[str, Any], styles: dict[str, ParagraphStyle]
     ]
     for row_index in category_rows:
         commands.extend([
-            ('SPAN', (0, row_index), (-1, row_index)), ('BACKGROUND', (0, row_index), (-1, row_index), colors.HexColor('#E7D5A9')),
-            ('BOX', (0, row_index), (-1, row_index), .45, GOLD),
+            ('SPAN', (0, row_index), (-1, row_index)), ('BACKGROUND', (0, row_index), (-1, row_index), COPPER_PALE),
+            ('BOX', (0, row_index), (-1, row_index), .45, COPPER_LIGHT),
             ('TOPPADDING', (0, row_index), (-1, row_index), 2.5 * mm), ('BOTTOMPADDING', (0, row_index), (-1, row_index), 2.5 * mm),
         ])
     for row_index in range(1, len(data)):
@@ -431,7 +434,7 @@ def _no_price_items_tables(order: dict[str, Any], styles: dict[str, ParagraphSty
             data.append([Paragraph('Sem artigos.', styles['table'])] + [''] * (len(headers) - 1))
         table = LongTable(data, colWidths=widths, repeatRows=header_row + 1, hAlign='LEFT')
         commands = [
-            ('BACKGROUND', (0, header_row), (-1, header_row), NAVY), ('TEXTCOLOR', (0, header_row), (-1, header_row), WHITE),
+            ('BACKGROUND', (0, header_row), (-1, header_row), PETROL), ('TEXTCOLOR', (0, header_row), (-1, header_row), WHITE),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('GRID', (0, header_row), (-1, -1), .45, LINE),
             ('LEFTPADDING', (0, 0), (-1, -1), 2.7 * mm), ('RIGHTPADDING', (0, 0), (-1, -1), 2.7 * mm),
             ('TOPPADDING', (0, header_row), (-1, header_row), 2.7 * mm), ('BOTTOMPADDING', (0, header_row), (-1, header_row), 2.7 * mm),
@@ -439,8 +442,8 @@ def _no_price_items_tables(order: dict[str, Any], styles: dict[str, ParagraphSty
         ]
         if layout['showCategories']:
             commands.extend([
-                ('SPAN', (0, 0), (-1, 0)), ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E7D5A9')),
-                ('BOX', (0, 0), (-1, 0), .45, GOLD),
+                ('SPAN', (0, 0), (-1, 0)), ('BACKGROUND', (0, 0), (-1, 0), COPPER_PALE),
+                ('BOX', (0, 0), (-1, 0), .45, COPPER_LIGHT),
                 ('TOPPADDING', (0, 0), (-1, 0), 2.5 * mm), ('BOTTOMPADDING', (0, 0), (-1, 0), 2.5 * mm),
             ])
         for row_index in range(header_row + 1, len(data)):
@@ -458,33 +461,31 @@ def _page_decorator(title: str, public_number: str, hide_prices: bool, header_st
         width, height = A4
         if header_style != 'hidden':
             header_height = 18 * mm if header_style == 'compact' else 30 * mm
-            canvas.setFillColor(NAVY)
+            canvas.setFillColor(PETROL)
             canvas.rect(0, height - header_height, width, header_height, fill=1, stroke=0)
-            logo_size = 9 * mm if header_style == 'compact' else 12 * mm
-            logo_y = height - (13.5 * mm if header_style == 'compact' else 22 * mm)
-            canvas.setFillColor(GOLD)
-            canvas.roundRect(14 * mm, logo_y, logo_size, logo_size, 2 * mm, fill=1, stroke=0)
-            canvas.setFillColor(NAVY)
-            canvas.setFont('Helvetica-Bold', 11 if header_style == 'compact' else 15)
-            canvas.drawCentredString(14 * mm + logo_size / 2, logo_y + logo_size * .31, 'VG')
+            compact = header_style == 'compact'
+            mark_height = 8 * mm if compact else 13 * mm
+            mark_width = draw_mark(canvas, 14 * mm, height - (header_height + mark_height) / 2, mark_height, background=PETROL, v_color=WHITE, g_color=COPPER_LIGHT)
+            word_x = 14 * mm + mark_width + (4 * mm if compact else 5.5 * mm)
+            word_height = 3 * mm if compact else 4.2 * mm
+            word_y = height - 10 * mm if compact and hide_prices else height - (header_height + word_height) / 2
+            draw_wordmark(canvas, word_x, word_y, word_height, color=WHITE)
             canvas.setFillColor(WHITE)
-            canvas.setFont('Helvetica-Bold', 10 if header_style == 'compact' else 13)
-            canvas.drawString(26 * mm if header_style == 'compact' else 30 * mm, height - (11.5 * mm if header_style == 'compact' else 15.8 * mm), 'VITOR GOUVEIA')
             if hide_prices and header_style == 'compact':
-                canvas.setFillColor(GOLD)
+                canvas.setFillColor(COPPER_LIGHT)
                 canvas.setFont('Helvetica-Bold', 5.8)
-                canvas.drawString(26 * mm, height - 15.2 * mm, 'DOCUMENTO SEM PREÇOS')
+                canvas.drawString(word_x, height - 13.8 * mm, 'DOCUMENTO SEM PREÇOS')
                 canvas.setFillColor(WHITE)
             canvas.setFont('Helvetica-Bold', 7.3 if header_style == 'compact' else 9)
             canvas.drawRightString(width - 14 * mm, height - (9 * mm if header_style == 'compact' else 15.2 * mm), title.upper())
-            canvas.setFillColor(colors.HexColor('#CAD1DD'))
+            canvas.setFillColor(colors.HexColor('#C9D6D8'))
             canvas.setFont('Helvetica', 6.8 if header_style == 'compact' else 7.5)
             canvas.drawRightString(width - 14 * mm, height - (13 * mm if header_style == 'compact' else 20 * mm), public_number)
         if hide_prices and header_style == 'full':
-            canvas.setStrokeColor(GOLD)
+            canvas.setStrokeColor(COPPER_LIGHT)
             canvas.setLineWidth(.7)
             canvas.roundRect(width - 57 * mm, height - 27 * mm, 43 * mm, 5.5 * mm, 1.8 * mm, fill=0, stroke=1)
-            canvas.setFillColor(GOLD)
+            canvas.setFillColor(COPPER_LIGHT)
             canvas.setFont('Helvetica-Bold', 6.4)
             canvas.drawCentredString(width - 35.5 * mm, height - 25.2 * mm, 'DOCUMENTO SEM PREÇOS')
         canvas.setStrokeColor(LINE)
@@ -538,8 +539,8 @@ def _pdf_notes_block(order: dict[str, Any], styles: dict[str, ParagraphStyle]) -
     content = '<br/>'.join(_text(line) for line in notes.splitlines())
     table = Table([[Paragraph(content, styles['body'])]], colWidths=[182 * mm], hAlign='LEFT')
     table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#FFF8E8')),
-        ('BOX', (0, 0), (-1, -1), .7, GOLD),
+        ('BACKGROUND', (0, 0), (-1, -1), COPPER_PALE),
+        ('BOX', (0, 0), (-1, -1), .7, COPPER_LIGHT),
         ('LEFTPADDING', (0, 0), (-1, -1), 4 * mm), ('RIGHTPADDING', (0, 0), (-1, -1), 4 * mm),
         ('TOPPADDING', (0, 0), (-1, -1), 3 * mm), ('BOTTOMPADDING', (0, 0), (-1, -1), 3 * mm),
     ]))
