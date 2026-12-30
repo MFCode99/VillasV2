@@ -32,6 +32,7 @@ const acknowledgingAnnouncement = ref(false)
 const updateStatus = computed(() => availableUpdate.value ? 'Atualização disponível: ' + availableUpdate.value : 'Atualizações do site')
 const emailLabel = computed(() => emailOnline.value === true ? 'Email operacional' : emailOnline.value === false ? 'Email indisponível' : 'A verificar email')
 const userRoleLabel = computed(() => auth.user?.role === 'admin' ? 'Administrador' : auth.user?.role === 'developer' ? 'Developer' : auth.user?.companyName || 'Cliente')
+const themeModes = [{ value: 'light', title: 'Claro', icon: 'mdi-white-balance-sunny' }, { value: 'dark', title: 'Escuro', icon: 'mdi-weather-night' }, { value: 'system', title: 'Auto', icon: 'mdi-theme-light-dark' }]
 const userInitials = computed(() => String(auth.user?.fullName || auth.user?.username || 'U').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase())
 const utilityCategoryKeys = { 'interpilhas-pilhas': 'pilhas', 'interpilhas-ambientadores': 'ambientadores', 'interpilhas-colas-adesivos': 'colas' }
 const utilityCategoryIcons = { 'interpilhas-pilhas': 'mdi-battery-charging-medium', 'interpilhas-ambientadores': 'mdi-spray-bottle', 'interpilhas-colas-adesivos': 'mdi-bottle-tonic-outline' }
@@ -300,36 +301,28 @@ async function logout() {
       <v-menu location="bottom end" :offset="8">
         <template #activator="{ props }">
           <button v-bind="props" type="button" class="top-user" aria-label="Abrir menu do utilizador">
-            <v-avatar color="primary" size="38" class="top-user-avatar"><span>{{ userInitials }}</span></v-avatar>
+            <span class="user-monogram" aria-hidden="true">{{ userInitials }}</span>
             <span class="top-user-copy"><strong>{{ auth.user.fullName }}</strong><small>{{ userRoleLabel }}</small></span>
             <v-icon size="18" class="top-user-chevron">mdi-chevron-down</v-icon>
           </button>
         </template>
-        <v-card class="user-menu" min-width="320">
+        <v-card class="user-menu" width="348">
           <div class="user-menu-head">
-            <v-avatar color="primary" size="46"><span class="font-weight-bold">{{ userInitials }}</span></v-avatar>
-            <div class="min-width-0"><strong>{{ auth.user.fullName }}</strong><span>@{{ auth.user.username }} · {{ userRoleLabel }}</span></div>
+            <span class="user-monogram is-large" aria-hidden="true">{{ userInitials }}</span>
+            <div><strong>{{ auth.user.fullName }}</strong><span>{{ userRoleLabel }}</span><small>@{{ auth.user.username }}</small></div>
           </div>
-          <v-divider />
-          <v-list nav density="comfortable" class="pa-2">
-            <v-list-item to="/" prepend-icon="mdi-home-outline" title="Página inicial" rounded="lg" />
-            <v-list-item :to="auth.isAdmin ? '/admin/encomendas' : '/encomendas'" prepend-icon="mdi-receipt-text-outline" title="Encomendas" rounded="lg" />
-            <v-list-item to="/conta" prepend-icon="mdi-account-cog-outline" title="A minha conta" rounded="lg" />
-            <v-list-item v-if="installPrompt" prepend-icon="mdi-download-outline" title="Instalar no tablet" subtitle="Adicionar ao ecrã principal" rounded="lg" @click="installPortal" />
-            <template v-if="darkModeAvailable">
-              <v-divider class="my-2" />
-              <div class="user-theme-picker" @click.stop>
-                <div><v-icon size="18">mdi-theme-light-dark</v-icon><span>Modo visual</span></div>
-                <v-btn-toggle :model-value="userThemeMode" mandatory divided density="compact" variant="outlined" :disabled="savingThemeMode" @update:model-value="setUserThemeMode">
-                  <v-btn value="light" icon="mdi-white-balance-sunny" aria-label="Modo claro" />
-                  <v-btn value="dark" icon="mdi-weather-night" aria-label="Modo escuro" />
-                  <v-btn value="system" icon="mdi-theme-light-dark" aria-label="Modo automático" />
-                </v-btn-toggle>
-              </div>
-            </template>
-            <v-divider class="my-2" />
-            <v-list-item prepend-icon="mdi-logout" title="Terminar sessão" base-color="error" rounded="lg" @click="logout" />
-          </v-list>
+          <div class="user-links">
+            <router-link to="/"><v-icon size="24">mdi-home-outline</v-icon>Início</router-link>
+            <router-link :to="auth.isAdmin ? '/admin/encomendas' : '/encomendas'"><v-badge :model-value="auth.isAdmin && pendingOrders > 0" :content="pendingOrders" color="secondary"><v-icon size="24">mdi-receipt-text-outline</v-icon></v-badge>Encomendas</router-link>
+            <router-link to="/conta"><v-icon size="24">mdi-account-cog-outline</v-icon>Conta</router-link>
+          </div>
+          <div v-if="darkModeAvailable" class="seg user-theme" role="group" aria-label="Modo visual" @click.stop>
+            <button v-for="mode in themeModes" :key="mode.value" type="button" :aria-pressed="userThemeMode === mode.value" :disabled="savingThemeMode" @click="setUserThemeMode(mode.value)"><v-icon size="20">{{ mode.icon }}</v-icon>{{ mode.title }}</button>
+          </div>
+          <div class="user-actions">
+            <button v-if="installPrompt" type="button" @click="installPortal"><v-icon size="22">mdi-download-outline</v-icon>Instalar no tablet</button>
+            <button type="button" class="is-exit" @click="logout"><v-icon size="22">mdi-logout</v-icon>Terminar sessão</button>
+          </div>
         </v-card>
       </v-menu>
     </v-app-bar>
@@ -405,18 +398,36 @@ async function logout() {
 .app-topbar { padding-left: max(0px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
 .app-topbar :deep(.v-toolbar__content) { box-sizing: border-box; padding-top: var(--app-safe-top); }
 .app-drawer-toggle { background: rgba(var(--v-theme-primary), .07); margin-left: 8px; }
-.top-user { align-items: center; background: transparent; border: 1px solid transparent; border-radius: 14px; color: rgb(var(--v-theme-on-surface)); cursor: pointer; display: flex; gap: 10px; max-width: min(290px, calc(100vw - 82px)); min-height: 48px; padding: 4px 8px 4px 5px; text-align: left; transition: background-color .16s ease, border-color .16s ease; }
-.top-user:hover, .top-user[aria-expanded="true"] { background: rgba(var(--v-theme-primary), .055); border-color: rgba(var(--v-theme-primary), .1); }
-.top-user:focus-visible { outline: 3px solid rgba(var(--v-theme-secondary), .5); outline-offset: 2px; }
-.top-user-avatar span { font-size: .78rem; font-weight: 850; letter-spacing: .02em; }
-.top-user-avatar { flex: 0 0 auto; }
-.top-user-copy { display: flex; flex: 1 1 auto; flex-direction: column; line-height: 1.2; max-width: 210px; min-width: 0; }
-.top-user-copy strong { font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-user-copy small { color: rgba(var(--v-theme-on-surface), .58); font-size: .69rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-user-chevron { color: rgba(var(--v-theme-on-surface), .48); }
-.user-menu { border: 1px solid rgba(var(--v-theme-on-surface), .1); border-radius: 16px !important; box-shadow: 0 2px 6px rgba(15, 40, 47, .08), 0 18px 44px rgba(15, 40, 47, .18) !important; overflow: hidden; }
-.user-menu-head { align-items: center; display: flex; gap: 12px; padding: 18px; }
-.user-menu-head .min-width-0 { display: flex; flex-direction: column; }
+.top-user { align-items: center; background: rgba(var(--v-theme-primary), .06); border: 1px solid transparent; border-radius: 999px; color: rgb(var(--v-theme-on-surface)); cursor: pointer; display: flex; gap: 10px; max-width: min(290px, calc(100vw - 82px)); min-height: 50px; padding: 4px 12px 4px 4px; text-align: left; transition: background-color .18s ease, border-color .18s ease; }
+.top-user:hover, .top-user[aria-expanded="true"] { background: rgba(var(--v-theme-primary), .11); border-color: rgba(var(--v-theme-primary), .2); }
+.top-user:focus-visible { outline: 3px solid rgba(var(--v-theme-primary), .4); outline-offset: 2px; }
+.user-monogram { align-items: center; background: rgb(var(--v-theme-primary)); border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(var(--v-theme-primary)), inset 0 0 0 3px rgba(217, 162, 126, .85); color: rgb(var(--v-theme-on-primary)); display: inline-flex; flex: 0 0 auto; font-size: .9rem; font-weight: 700; height: 40px; justify-content: center; width: 40px; }
+.user-monogram.is-large { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1.5px #d9a27e; color: #fff; font-size: 1.2rem; height: 58px; width: 58px; }
+.top-user-copy { display: flex; flex: 1 1 auto; flex-direction: column; line-height: 1.25; max-width: 210px; min-width: 0; }
+.top-user-copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-user-copy strong { font-size: .95rem; font-weight: 650; }
+.top-user-copy small { color: rgba(var(--v-theme-on-surface), .7); font-size: .82rem; }
+.top-user-chevron { opacity: .6; transition: transform .22s ease; }
+.top-user[aria-expanded="true"] .top-user-chevron { transform: rotate(180deg); }
+.user-menu { border: 1px solid rgba(var(--v-theme-on-surface), .1); border-radius: 20px !important; box-shadow: 0 2px 6px rgba(15, 40, 47, .08), 0 18px 44px rgba(15, 40, 47, .18) !important; max-width: calc(100vw - 24px); overflow: hidden; }
+.user-menu-head { align-items: center; background: #1d4651; color: #fff; display: flex; gap: 16px; padding: 22px 20px; }
+.user-menu-head div { display: grid; min-width: 0; }
+.user-menu-head div > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-menu-head strong { font-size: 1.15rem; font-weight: 650; }
+.user-menu-head div > span { color: #ecc4a8; font-size: .95rem; }
+.user-menu-head small { font-size: .88rem; opacity: .78; }
+.user-links { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 16px 16px 0; }
+.user-links a { align-items: center; background: rgba(var(--v-theme-primary), .06); border-radius: 14px; color: rgb(var(--v-theme-on-surface)); display: flex; flex-direction: column; font-size: .9rem; font-weight: 600; gap: 8px; justify-content: center; min-height: 82px; text-decoration: none; transition: background-color .18s ease; }
+.user-links a > .v-icon, .user-links a .v-badge { color: rgb(var(--v-theme-primary)); }
+.user-links a:hover { background: rgba(var(--v-theme-primary), .12); }
+.user-theme { display: flex; margin: 14px 16px 0; }
+.user-theme button { align-items: center; display: inline-flex; flex: 1; font-size: .9rem; gap: 7px; justify-content: center; padding: 0 6px; }
+.user-actions { padding: 10px 16px 14px; }
+.user-actions button { align-items: center; background: transparent; border: 0; border-radius: 12px; color: rgb(var(--v-theme-on-surface)); cursor: pointer; display: flex; font: inherit; font-weight: 600; gap: 12px; min-height: 50px; padding: 0 12px; width: 100%; }
+.user-actions button:hover { background: rgba(var(--v-theme-on-surface), .05); }
+.user-actions .is-exit { color: rgb(var(--v-theme-error)); }
+:is(.user-links a, .user-actions button):focus-visible { outline: 3px solid rgba(var(--v-theme-primary), .4); outline-offset: -1px; }
+.min-width-0 { display: flex; flex-direction: column; }
 .user-menu-head strong { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-menu-head .min-width-0 > span { color: rgba(var(--v-theme-on-surface), .66); font-size: .88rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-theme-picker { align-items: center; display: flex; gap: 12px; justify-content: space-between; padding: 8px 10px; }
@@ -438,11 +449,8 @@ async function logout() {
 :deep(.v-navigation-drawer__content::-webkit-scrollbar) { display: none; }
 @media (max-width: 600px) {
   .topbar-brand { --brand-word: 118px; margin-left: 6px; }
-  .top-user { background: rgba(var(--v-theme-primary), .055); border-color: rgba(var(--v-theme-primary), .1); gap: 8px; margin-right: 2px; max-width: min(238px, calc(100vw - 76px)); padding: 4px 7px 4px 4px; }
+  .top-user { gap: 8px; margin-right: 2px; max-width: min(238px, calc(100vw - 76px)); padding-right: 9px; }
   .top-user-copy { max-width: 145px; }
-  .top-user-copy strong { font-size: .78rem; }
-  .top-user-copy small { font-size: .65rem; }
-  .top-user-chevron { flex: 0 0 auto; }
 }
 @media (max-width: 360px) {
   .top-user { max-width: 205px; }

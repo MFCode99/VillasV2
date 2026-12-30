@@ -178,8 +178,14 @@
 .mdi-cash-multiple::before {
   content: "\F0116";
 }
+.mdi-chart-bar::before {
+  content: "\F0128";
+}
 .mdi-chart-box-outline::before {
   content: "\F154E";
+}
+.mdi-chart-line::before {
+  content: "\F012A";
 }
 .mdi-chart-timeline-variant-shimmer::before {
   content: "\F15B6";

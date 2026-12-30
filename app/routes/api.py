@@ -2989,21 +2989,23 @@ def statistics_get(
     catalog_value = normalize_reference(catalog).casefold() if catalog else None
     if catalog_value is not None and db.get(Catalog, catalog_value) is None:
         raise HTTPException(status_code=400, detail='catalog_not_found')
+    service = AdminStatisticsService(reuse_orders=True)
     if scope == 'year':
-        report = stats_service.annual_report(db, year=year, catalog=catalog_value)
-        insights = stats_service.year_insights(db, year=year, catalog=catalog_value)
-        detail = stats_service.year_detail(db, year=year, catalog=catalog_value)
+        report = service.annual_report(db, year=year, catalog=catalog_value)
+        insights = service.year_insights(db, year=year, catalog=catalog_value)
+        detail = service.year_detail(db, year=year, catalog=catalog_value)
     else:
-        report = stats_service.monthly_report(db, year=year, month=month, catalog=catalog_value)
-        insights = stats_service.period_insights(db, year=year, month=month, catalog=catalog_value)
-        detail = stats_service.period_detail(db, year=year, month=month, catalog=catalog_value)
+        report = service.monthly_report(db, year=year, month=month, catalog=catalog_value)
+        insights = service.period_insights(db, year=year, month=month, catalog=catalog_value)
+        detail = service.period_detail(db, year=year, month=month, catalog=catalog_value)
     return _json({
         'scope': scope,
         'catalog': catalog_value or 'all',
         'report': asdict(report),
-        'series': [asdict(item) for item in stats_service.monthly_series(db, months=24, catalog=catalog_value)],
+        'series': [asdict(item) for item in service.monthly_series(db, months=24, catalog=catalog_value)],
         'insights': insights,
         'detail': detail,
+        'trends': service.period_trends(db, scope=scope, year=year, month=month, catalog=catalog_value),
     })
 
 

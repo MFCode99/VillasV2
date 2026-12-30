@@ -3,7 +3,9 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { api, errorMessage } from '../services/api'
 import { useFeedbackStore } from '../stores/feedback'
 import { displayRef } from '../utils/reference'
-import { niceScale } from '../utils/chart'
+import { useCountUp } from '../utils/countUp'
+import BillingChart from '../components/BillingChart.vue'
+import TrendDelta from '../components/TrendDelta.vue'
 
 const feedback = useFeedbackStore()
 const now = new Date()
@@ -17,12 +19,13 @@ const orderStatus = ref('all')
 const detailsTab = ref('products')
 const orderLimit = ref(10)
 const ordersCard = ref(null)
-const focusedKey = ref(null)
 let initialized = false
+let lastRequest = 0
 
 const money = value => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).format(Number(value || 0))
 const number = value => new Intl.NumberFormat('pt-PT', { useGrouping: 'always' }).format(Number(value || 0))
-const percent = value => `${new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 1 }).format(Math.abs(value))}%`
+const share = (value, total) => Number(total) ? Number(value) / Number(total) * 100 : 0
+const shareText = value => value > 0 && value < 1 ? 'menos de 1%' : `${Math.round(value)}%`
 const plural = (value, one, many) => `${number(value)} ${Number(value) === 1 ? one : many}`
 const compactMoney = value => {
   const amount = Number(value || 0)
@@ -33,7 +36,7 @@ const dayOf = value => value ? new Date(value).getDate() : '—'
 const monthOf = value => value ? monthName(new Date(value).getMonth() + 1) : ''
 const capitalize = value => value ? value.charAt(0).toUpperCase() + value.slice(1) : ''
 const periodLabel = (year, month, style = 'long') => capitalize(new Date(year, Number(month) - 1, 1).toLocaleDateString('pt-PT', { month: style, year: 'numeric' }))
-const selectedLabel = computed(() => scope.value === 'year' ? `Ano ${filters.year}` : periodLabel(filters.year, filters.month))
+const loadedLabel = computed(() => data.value.scope === 'year' ? String(data.value.report.year) : periodLabel(data.value.report.year, data.value.report.month).toLowerCase())
 const selectedPeriod = computed({
   get: () => `${filters.year}-${String(filters.month).padStart(2, '0')}`,
   set: value => { const [year, month] = String(value).split('-').map(Number); filters.year = year; filters.month = month },
@@ -53,52 +56,76 @@ const exportUrl = computed(() => `/admin/estatisticas/export.xlsx?scope=${scope.
 const isCurrentPeriod = computed(() => scope.value === 'year' ? filters.year >= now.getFullYear() : filters.year === now.getFullYear() && filters.month === now.getMonth() + 1)
 const visibleSeries = computed(() => (data.value?.series || []).slice(-12))
 const seriesMax = computed(() => Math.max(1, ...visibleSeries.value.map(row => Number(row.confirmed_revenue || 0))))
-const chartRows = computed(() => scope.value === 'year' ? (data.value?.detail?.months || []) : (data.value?.detail?.daily || []))
-const chartScale = computed(() => niceScale(Math.max(0, ...chartRows.value.map(row => Number(row.revenue || 0)))))
-const chartMax = computed(() => chartScale.value.max)
-const chartTicks = computed(() => chartScale.value.ticks)
-const rowKey = row => row ? row.month ?? row.day : null
-const bestRow = computed(() => chartRows.value.reduce((best, row) => Number(row.revenue) > Number(best?.revenue || 0) ? row : best, null))
-const focusedRow = computed(() => bestRow.value ? chartRows.value.find(row => rowKey(row) === focusedKey.value) || bestRow.value : null)
-const isBestRow = computed(() => rowKey(focusedRow.value) === rowKey(bestRow.value))
-const rowLabel = row => scope.value === 'year' ? periodLabel(filters.year, row.month).replace(` de ${filters.year}`, '') : `${row.day} de ${periodLabel(filters.year, filters.month).split(' ')[0].toLowerCase()}`
-const axisLabel = row => scope.value === 'year' ? monthName(row.month) : row.day === 1 || row.day % 5 === 0 ? row.day : ''
-const previousMonth = computed(() => {
-  const rows = data.value?.series || []
-  const index = rows.findIndex(row => Number(row.year) === Number(filters.year) && Number(row.month) === Number(filters.month))
-  return index > 0 ? rows[index - 1] : null
-})
-const revenueDelta = computed(() => {
-  if (!data.value) return null
-  const current = Number(data.value.detail.confirmed_revenue || 0)
-  if (scope.value === 'year') {
-    const previous = (data.value?.series || []).filter(row => Number(row.year) === filters.year - 1).reduce((sum, row) => sum + Number(row.confirmed_revenue || 0), 0)
-    if (!previous) return current ? 100 : 0
-    return ((current - previous) / previous) * 100
+const trends = computed(() => data.value.trends)
+const chartRows = computed(() => (data.value.scope === 'year' ? data.value.detail.months : data.value.detail.daily).map(row => {
+  const key = row.month ?? row.day
+  const monthly = data.value.scope === 'year'
+  return {
+    ...row, key,
+    label: monthly ? periodLabel(data.value.report.year, key).toLowerCase() : `${key} de ${longMonth(data.value.report.month)}`,
+    axis: monthly ? monthName(key) : key === 1 || key % 5 === 0 ? key : '',
   }
-  if (!previousMonth.value || !data.value) return null
-  const previous = Number(previousMonth.value.confirmed_revenue || 0)
-  if (!previous) return current ? 100 : 0
-  return ((current - previous) / previous) * 100
+}))
+const longMonth = month => new Date(2024, Number(month) - 1, 1).toLocaleDateString('pt-PT', { month: 'long' })
+const previousName = computed(() => {
+  const { year, month } = trends.value.previous
+  return month ? `${longMonth(month)}${year === data.value.report.year ? '' : ` de ${year}`}` : String(year)
+})
+const formats = { revenue: money, orders: value => plural(value, 'encomenda', 'encomendas'), units: value => plural(value, 'unidade', 'unidades'), compactMoney, number }
+const comparisons = computed(() => {
+  const { previous, year_ago: yearAgo, in_progress: running, projection } = trends.value
+  const until = running ? ', até à mesma altura' : ''
+  const rows = [{ key: 'previous', label: `${capitalize(previousName.value)}${until}`, value: previous.revenue, compare: true }]
+  if (yearAgo && Number(yearAgo.revenue)) rows.push({ key: 'year', label: `${capitalize(longMonth(data.value.report.month))} de ${data.value.report.year - 1}${until}`, value: yearAgo.revenue, compare: true })
+  if (projection) rows.push({ key: 'projection', label: `Se mantiver o ritmo, o ${data.value.scope === 'year' ? 'ano' : 'mês'} fecha em`, value: projection })
+  return rows
+})
+const facts = computed(() => {
+  const { current, previous } = trends.value
+  return [
+    { label: 'Confirmadas', text: number(current.orders), now: current.orders, before: previous.orders },
+    { label: 'Valor médio', text: money(current.average), now: current.average, before: previous.average },
+    { label: 'Clientes', text: number(current.customers), now: current.customers, before: previous.customers },
+    { label: 'Unidades', text: number(current.units), now: current.units, before: previous.units },
+  ]
+})
+const shownRevenue = useCountUp(() => data.value?.detail?.confirmed_revenue)
+const weekdayNames = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo']
+const weekdayMax = computed(() => Math.max(1, ...trends.value.weekdays.map(row => Number(row.revenue))))
+const bestWeekday = computed(() => trends.value.weekdays.reduce((best, row) => Number(row.revenue) > Number(best?.revenue || 0) ? row : best, null))
+const customerGroups = computed(() => [
+  { key: 'returning', title: 'Já compravam', ...trends.value.customers.returning },
+  { key: 'new', title: 'Primeira compra', ...trends.value.customers.new },
+])
+const waitText = computed(() => {
+  const hours = trends.value.median_hours_to_confirm
+  if (hours === null) return '—'
+  if (hours < 1) return 'Menos de 1 hora'
+  return hours < 48 ? plural(Math.round(hours), 'hora', 'horas') : plural(Math.round(hours / 24), 'dia', 'dias')
 })
 const statusRow = status => (data.value?.detail?.status_breakdown || []).find(item => item.status === status) || { orders: 0, value: 0 }
 const pending = computed(() => statusRow('pending'))
+const shownPending = useCountUp(() => pending.value.value)
 const statusOptions = computed(() => [
   { title: 'Todas', value: 'all', count: data.value?.detail?.orders_total || 0 },
   { title: 'Pendentes', value: 'pending', count: statusRow('pending').orders },
   { title: 'Confirmadas', value: 'confirmed', count: statusRow('confirmed').orders },
   { title: 'Enviadas', value: 'shipped', count: statusRow('shipped').orders },
 ])
-const rankingTabs = [{ title: 'Produtos', value: 'products' }, { title: 'Clientes', value: 'customers' }, { title: 'Catálogos', value: 'catalogs' }]
+const statusFlow = computed(() => statusOptions.value.slice(1).map(item => ({ ...item, amount: Number(statusRow(item.value).value) })))
+const statusTotal = computed(() => statusFlow.value.reduce((sum, item) => sum + item.amount, 0))
+const rankingTabs = [{ title: 'Produtos', value: 'products' }, { title: 'Clientes', value: 'customers' }, { title: 'Categorias', value: 'categories' }, { title: 'Catálogos', value: 'catalogs' }]
 const ranking = computed(() => {
   if (!data.value) return []
   const { insights, detail } = data.value
   const rows = detailsTab.value === 'products'
-    ? insights.top_products.map(item => ({ key: item.ref, title: item.name, subtitle: `Ref. ${displayRef(item.ref)}, ${money(item.revenue)}`, value: Number(item.units), units: true }))
+    ? insights.top_products.map(item => ({ key: item.ref, title: item.name, subtitle: `Ref. ${displayRef(item.ref)}, ${money(item.revenue)}`, value: Number(item.units), units: true, before: trends.value.previous_products[item.ref] }))
     : detailsTab.value === 'customers'
-      ? insights.top_customers.map(item => ({ key: item.id, title: item.company || item.name, subtitle: plural(item.orders, 'encomenda', 'encomendas'), value: Number(item.revenue) }))
+      ? insights.top_customers.map(item => ({ key: item.id, title: item.company || item.name, subtitle: plural(item.orders, 'encomenda', 'encomendas'), value: Number(item.revenue), before: trends.value.previous_customers[item.id], to: `/admin/utilizadores/${item.id}` }))
+      : detailsTab.value === 'categories'
+        ? trends.value.categories.map(item => ({ key: item.slug || 'none', title: item.label, subtitle: plural(item.units, 'unidade', 'unidades'), value: Number(item.revenue) }))
       : detail.catalog_breakdown.map(item => ({ key: item.slug, title: item.active ? catalogLabel(item) : `${catalogLabel(item)} (desativado)`, subtitle: `${plural(item.orders, 'encomenda', 'encomendas')}, ${plural(item.units, 'unidade', 'unidades')}`, value: Number(item.revenue) }))
-  return rows.filter(row => row.value > 0)
+  return rows.filter(row => row.value > 0).map(row => ({ ...row, share: share(row.value, row.units ? detail.confirmed_units : detail.confirmed_revenue) }))
 })
 const rankingMax = computed(() => Math.max(1, ...ranking.value.map(row => row.value)))
 const shownOrders = computed(() => filteredOrders.value.slice(0, orderLimit.value))
@@ -122,19 +149,21 @@ function shiftPeriod(amount) {
   filters.year = value.getFullYear(); filters.month = value.getMonth() + 1
 }
 function selectMonth(row) { scope.value = 'month'; filters.year = Number(row.year); filters.month = Number(row.month) }
-function selectAnnualMonth(row) { scope.value = 'month'; filters.month = Number(row.month) }
+function openMonth(month) { scope.value = 'month'; filters.month = Number(month) }
 function resetPeriod() { filters.year = now.getFullYear(); filters.month = now.getMonth() + 1 }
 async function load() {
+  const request = ++lastRequest
   loading.value = true
   try {
     const params = { scope: scope.value, year: filters.year, month: filters.month }
     if (filters.catalog !== 'all') params.catalog = filters.catalog
-    data.value = (await api.get('/admin/statistics', { params })).data
-  } catch (error) { feedback.show(errorMessage(error), 'error') }
-  finally { loading.value = false }
+    const result = (await api.get('/admin/statistics', { params })).data
+    if (request === lastRequest) data.value = result
+  } catch (error) { if (request === lastRequest) feedback.show(errorMessage(error), 'error') }
+  finally { if (request === lastRequest) loading.value = false }
 }
 watch([orderQ, orderStatus], () => { orderLimit.value = 10 })
-watch(() => [scope.value, filters.year, filters.month, filters.catalog], () => { focusedKey.value = null; orderLimit.value = 10; if (initialized) load() })
+watch(() => [scope.value, filters.year, filters.month, filters.catalog], () => { orderLimit.value = 10; if (initialized) load() })
 onMounted(async () => {
   try { catalogs.value = (await api.get('/admin/catalogs')).data.catalogs || [] }
   catch (error) { feedback.show(errorMessage(error), 'error') }
@@ -173,45 +202,68 @@ onMounted(async () => {
         <v-card class="soft-card hero">
           <div class="hero-top">
             <div>
-              <div class="hero-label">Faturação confirmada em {{ scope === 'year' ? filters.year : selectedLabel.toLowerCase() }}</div>
-              <div class="hero-value">{{ money(data.detail.confirmed_revenue) }}</div>
-              <div v-if="revenueDelta !== null" class="hero-delta" :class="revenueDelta >= 0 ? 'is-up' : 'is-down'"><v-icon size="20">{{ revenueDelta >= 0 ? 'mdi-trending-up' : 'mdi-trending-down' }}</v-icon>{{ percent(revenueDelta) }} face ao {{ scope === 'year' ? 'ano' : 'mês' }} anterior</div>
-              <div v-else class="hero-delta">Sem período anterior para comparar</div>
+              <div class="hero-label">Faturação confirmada em {{ loadedLabel }}</div>
+              <div class="hero-value">{{ money(shownRevenue) }}</div>
             </div>
-            <div v-if="focusedRow" class="readout" aria-live="polite">
-              <span>{{ rowLabel(focusedRow) }}<template v-if="isBestRow">, o melhor {{ scope === 'year' ? 'mês' : 'dia' }}</template></span>
-              <strong>{{ money(focusedRow.revenue) }}</strong>
-              <span>{{ plural(focusedRow.orders, 'encomenda', 'encomendas') }}</span>
-              <button v-if="scope === 'year'" type="button" class="link-button" @click="selectAnnualMonth(focusedRow)">Abrir mês</button>
-            </div>
+            <dl class="compare">
+              <div v-for="row in comparisons" :key="row.key">
+                <dt>{{ row.label }}</dt>
+                <dd>{{ money(row.value) }}<TrendDelta v-if="row.compare" :current="data.detail.confirmed_revenue" :previous="row.value" /></dd>
+              </div>
+            </dl>
           </div>
-
-          <div v-if="focusedRow" class="chart" role="group" :aria-label="`Faturação de ${selectedLabel}. Toque numa barra para ver o valor.`">
-            <div class="chart-grid" aria-hidden="true"><div v-for="tick in chartTicks" :key="tick" :style="{ bottom: `${tick / chartMax * 100}%` }"><span>{{ compactMoney(tick) }}</span></div></div>
-            <div class="chart-bars" :class="{ annual: scope === 'year' }">
-              <button v-for="row in chartRows" :key="rowKey(row)" type="button" class="bar" :class="{ active: rowKey(row) === rowKey(focusedRow) }" :aria-pressed="rowKey(row) === rowKey(focusedRow)" :aria-label="`${rowLabel(row)}: ${money(row.revenue)}, ${plural(row.orders, 'encomenda', 'encomendas')}`" @click="focusedKey = rowKey(row)" @pointerenter="event => { if (event.pointerType === 'mouse') focusedKey = rowKey(row) }" @focus="focusedKey = rowKey(row)">
-                <i :style="{ height: `${Number(row.revenue) ? Math.max(2, Number(row.revenue) / chartMax * 100) : 0}%` }" />
-              </button>
-            </div>
-            <div class="chart-axis" :class="{ annual: scope === 'year' }" aria-hidden="true"><span v-for="row in chartRows" :key="rowKey(row)" :class="{ active: rowKey(row) === rowKey(focusedRow) }">{{ axisLabel(row) }}</span></div>
-          </div>
+          <BillingChart v-if="trends.current.orders" :rows="chartRows" :previous="trends.previous.buckets" :current-key="trends.current_key" :annual="data.scope === 'year'" :current-name="capitalize(loadedLabel)" :previous-name="capitalize(previousName)" :formats="formats" @open="openMonth" />
           <div v-else class="empty-state">Ainda não há encomendas confirmadas neste período.</div>
         </v-card>
 
         <div class="side">
           <button type="button" class="pending-card" :disabled="!pending.orders" @click="showOrders('pending')">
-            <span class="pending-text"><span>Por confirmar</span><strong>{{ money(pending.value) }}</strong><span>{{ pending.orders ? plural(pending.orders, 'encomenda à espera', 'encomendas à espera') : 'Está tudo em dia' }}</span></span>
+            <span class="pending-text"><span>Por confirmar</span><strong>{{ money(shownPending) }}</strong><span>{{ pending.orders ? plural(pending.orders, 'encomenda à espera', 'encomendas à espera') : 'Está tudo em dia' }}</span></span>
             <v-icon v-if="pending.orders" size="26">mdi-chevron-right</v-icon>
           </button>
           <v-card class="soft-card facts">
             <dl>
-              <div><dt>Confirmadas</dt><dd>{{ number(data.detail.confirmed_orders) }}</dd></div>
-              <div><dt>Valor médio</dt><dd>{{ money(data.detail.average_order_value) }}</dd></div>
-              <div><dt>Clientes que compraram</dt><dd>{{ number(data.detail.unique_customers) }}</dd></div>
-              <div><dt>Unidades</dt><dd>{{ number(data.detail.confirmed_units) }}</dd></div>
+              <div v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.text }}<TrendDelta :current="fact.now" :previous="fact.before" /></dd></div>
             </dl>
           </v-card>
         </div>
+      </div>
+
+      <div v-if="trends.current.orders" class="insights">
+        <v-card class="soft-card block">
+          <h2>Quando compram</h2>
+          <p v-if="bestWeekday">O dia mais forte é {{ weekdayNames[bestWeekday.weekday] }}, com {{ shareText(share(bestWeekday.revenue, data.detail.confirmed_revenue)) }} do valor.</p>
+          <ul class="weekdays">
+            <li v-for="row in trends.weekdays" :key="row.weekday" :class="{ best: row === bestWeekday }" :aria-label="`${weekdayNames[row.weekday]}: ${money(row.revenue)}, ${plural(row.orders, 'encomenda', 'encomendas')}`">
+              <span class="weekday-value">{{ Number(row.revenue) ? compactMoney(row.revenue).replace(' €', Number(row.revenue) < 1000 ? ' €' : '') : '' }}</span>
+              <span class="weekday-track"><i :style="{ height: `${Number(row.revenue) ? Math.max(3, Number(row.revenue) / weekdayMax * 100) : 0}%`, animationDelay: `${row.weekday * 50}ms` }" /></span>
+              <b>{{ capitalize(weekdayNames[row.weekday].slice(0, 3)) }}</b>
+            </li>
+          </ul>
+        </v-card>
+
+        <v-card class="soft-card block">
+          <h2>Quem compra</h2>
+          <p>{{ plural(trends.current.customers, 'cliente comprou', 'clientes compraram') }} neste período.</p>
+          <div class="split" aria-hidden="true"><i v-for="group in customerGroups.filter(item => Number(item.revenue))" :key="group.key" :class="`is-${group.key}`" :style="{ flexGrow: Number(group.revenue) }" /></div>
+          <dl class="lines">
+            <div v-for="group in customerGroups" :key="group.key"><dt :class="`has-key is-${group.key}`">{{ group.title }}<small>{{ plural(group.customers, 'cliente', 'clientes') }}, {{ shareText(share(group.revenue, data.detail.confirmed_revenue)) }}</small></dt><dd>{{ money(group.revenue) }}</dd></div>
+            <div><dt>Compra média por cliente</dt><dd>{{ money(Number(trends.current.revenue) / Math.max(1, trends.current.customers)) }}</dd></div>
+            <div><dt>Encomendas por cliente</dt><dd>{{ (trends.current.orders / Math.max(1, trends.current.customers)).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) }}</dd></div>
+          </dl>
+        </v-card>
+
+        <v-card class="soft-card block">
+          <h2>Ritmo das encomendas</h2>
+          <div class="split" aria-hidden="true"><i v-for="item in statusFlow.filter(row => row.amount)" :key="item.value" :class="`is-${item.value}`" :style="{ flexGrow: item.amount }" /></div>
+          <div class="flow">
+            <button v-for="item in statusFlow" :key="item.value" type="button" :disabled="!item.count" @click="showOrders(item.value)"><span class="has-key" :class="`is-${item.value}`">{{ item.title }}<small>{{ plural(item.count, 'encomenda', 'encomendas') }}, {{ shareText(share(item.amount, statusTotal)) }}</small></span><strong>{{ money(item.amount) }}</strong></button>
+          </div>
+          <dl class="lines">
+            <div><dt>Tempo habitual até confirmar</dt><dd>{{ waitText }}</dd></div>
+            <div v-if="trends.largest_order"><dt>Maior encomenda<small>{{ trends.largest_order.customer }}</small></dt><dd><router-link :to="`/admin/encomendas/${trends.largest_order.publicNumber}`">{{ money(trends.largest_order.total) }}</router-link></dd></div>
+          </dl>
+        </v-card>
       </div>
 
       <v-card v-if="scope === 'month'" class="soft-card block">
@@ -232,11 +284,12 @@ onMounted(async () => {
             <button v-for="tab in rankingTabs" :key="tab.value" type="button" :aria-pressed="detailsTab === tab.value" @click="detailsTab = tab.value">{{ tab.title }}</button>
           </div>
         </div>
-        <ol v-if="ranking.length" class="ranking">
-          <li v-for="row in ranking" :key="row.key">
-            <div class="ranking-text"><b>{{ row.title }}</b><span>{{ row.subtitle }}</span></div>
-            <strong>{{ row.units ? `${number(row.value)} un.` : money(row.value) }}</strong>
-            <span class="ranking-track" aria-hidden="true"><i :style="{ width: `${row.value / rankingMax * 100}%` }" /></span>
+        <ol v-if="ranking.length" :key="detailsTab" class="ranking">
+          <li v-for="(row, index) in ranking" :key="row.key">
+            <span class="ranking-place">{{ index + 1 }}</span>
+            <div class="ranking-text"><router-link v-if="row.to" :to="row.to">{{ row.title }}</router-link><b v-else>{{ row.title }}</b><span>{{ row.subtitle }}</span></div>
+            <div class="ranking-value"><strong>{{ row.units ? `${number(row.value)} un.` : money(row.value) }}</strong><span><TrendDelta :current="row.value" :previous="row.before" />{{ shareText(row.share) }}</span></div>
+            <span class="ranking-track" aria-hidden="true"><i :style="{ width: `${row.value / rankingMax * 100}%`, animationDelay: `${index * 45}ms` }" /></span>
           </li>
         </ol>
         <div v-else class="empty-state">Sem vendas confirmadas neste período.</div>
@@ -280,31 +333,13 @@ onMounted(async () => {
 .billing-body.is-loading { opacity: .55; }
 .billing-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) 320px; }
 .hero { display: flex; flex-direction: column; gap: 26px; padding: 26px; }
-.hero-top { align-items: flex-start; display: flex; gap: 20px; justify-content: space-between; }
+.hero-top { display: grid; gap: 14px; }
 .hero-label { color: rgba(var(--v-theme-on-surface), .72); font-weight: 550; }
 .hero-value { font-size: clamp(2.3rem, 5vw, 3.3rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.1; margin: 6px 0 8px; white-space: nowrap; }
-.hero-delta { align-items: center; color: rgba(var(--v-theme-on-surface), .72); display: flex; font-weight: 600; gap: 6px; }
-.hero-delta.is-up { color: rgb(var(--v-theme-success)); }
-.hero-delta.is-down { color: rgb(var(--v-theme-error)); }
-.readout { background: rgba(var(--v-theme-primary), .07); border-radius: 14px; display: grid; flex: 0 0 auto; gap: 1px; min-width: 200px; padding: 12px 16px; }
-.readout span { color: rgba(var(--v-theme-on-surface), .74); font-size: .9rem; }
-.readout strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-.link-button { background: transparent; border: 0; color: rgb(var(--v-theme-primary)); cursor: pointer; font: inherit; font-weight: 650; min-height: 40px; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
-.chart { margin-top: auto; padding-left: 56px; position: relative; }
-.chart-grid { height: 220px; inset: 0 0 auto 56px; pointer-events: none; position: absolute; }
-.chart-grid > div { border-top: 1px solid rgba(var(--v-theme-on-surface), .1); left: 0; position: absolute; right: 0; }
-.chart-grid span { color: rgba(var(--v-theme-on-surface), .68); font-size: .8rem; font-variant-numeric: tabular-nums; position: absolute; right: calc(100% + 10px); top: -9px; white-space: nowrap; }
-.chart-bars, .chart-axis { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
-.chart-bars { height: 220px; position: relative; }
-.bar { align-items: flex-end; background: transparent; border: 0; border-radius: 6px 6px 0 0; cursor: pointer; display: flex; height: 100%; justify-content: center; padding: 0 2px; }
-.bar i { background: color-mix(in srgb, rgb(var(--v-theme-primary)) 58%, rgb(var(--v-theme-surface))); border-radius: 4px 4px 0 0; display: block; max-width: 30px; transition: height .45s cubic-bezier(.2, .8, .2, 1), background-color .18s ease; width: 100%; }
-.annual .bar i { max-width: 44px; }
-.bar.active { background: rgba(var(--v-theme-primary), .08); }
-.bar.active i { background: rgb(var(--v-theme-primary)); }
-.bar:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 1px; }
-.chart-axis { color: rgba(var(--v-theme-on-surface), .7); font-size: .82rem; font-variant-numeric: tabular-nums; margin-top: 8px; }
-.chart-axis span { display: flex; justify-content: center; overflow: visible; white-space: nowrap; width: 100%; }
-.chart-axis .active { color: rgb(var(--v-theme-primary)); font-weight: 700; }
+.compare { display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 0; }
+.compare > div { border-top: 1px solid rgba(var(--v-theme-on-surface), .12); display: flex; flex-direction: column; gap: 4px; justify-content: space-between; padding-top: 12px; }
+.compare dt { color: rgba(var(--v-theme-on-surface), .72); font-size: .9rem; }
+.compare dd { align-items: center; display: flex; font-size: 1.1rem; font-variant-numeric: tabular-nums; font-weight: 650; gap: 10px; margin: 0; white-space: nowrap; }
 .side { display: flex; flex-direction: column; gap: 18px; }
 .pending-card { align-items: center; background: color-mix(in srgb, rgb(var(--v-theme-secondary)) 12%, rgb(var(--v-theme-surface))); border: 1px solid color-mix(in srgb, rgb(var(--v-theme-secondary)) 34%, transparent); border-radius: var(--site-card-radius); color: rgb(var(--v-theme-on-surface)); cursor: pointer; display: flex; font: inherit; justify-content: space-between; min-height: 116px; padding: 20px 18px 20px 22px; text-align: left; }
 .pending-card:disabled { cursor: default; }
@@ -317,9 +352,40 @@ onMounted(async () => {
 .facts dl > div + div { border-top: 1px solid rgba(var(--v-theme-on-surface), .1); }
 .facts dt { color: rgba(var(--v-theme-on-surface), .74); }
 .facts dd { font-size: 1.15rem; font-variant-numeric: tabular-nums; font-weight: 700; margin: 0; white-space: nowrap; }
+.facts dd { align-items: center; display: flex; flex-wrap: wrap; gap: 0 10px; justify-content: flex-end; }
 .block { padding: 24px 26px; }
-.block h2 { font-size: 1.3rem; font-weight: 700; letter-spacing: -.015em; }
+.block h2 { margin: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -.015em; }
 .block-head { align-items: center; display: flex; flex-wrap: wrap; gap: 12px 20px; justify-content: space-between; margin-bottom: 16px; }
+.insights { display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.insights .block { display: flex; flex-direction: column; padding: 22px; }
+.insights h2 { font-size: 1.15rem; }
+.insights p { color: rgba(var(--v-theme-on-surface), .74); margin: 4px 0 0; }
+.weekdays { display: grid; flex: 1; gap: 6px; grid-template-columns: repeat(7, minmax(0, 1fr)); list-style: none; margin-top: 18px; min-height: 190px; padding: 0; }
+.weekdays li { display: flex; flex-direction: column; font-size: .85rem; gap: 6px; text-align: center; }
+.weekdays b { font-weight: 550; }
+.weekday-value { color: rgba(var(--v-theme-on-surface), .72); font-size: .74rem; font-variant-numeric: tabular-nums; min-height: 1.3em; white-space: nowrap; }
+.weekday-track { align-items: flex-end; display: flex; flex: 1; justify-content: center; }
+.weekday-track i { animation: rise .55s cubic-bezier(.2, .8, .2, 1) backwards; background: color-mix(in srgb, rgb(var(--v-theme-primary)) 58%, rgb(var(--v-theme-surface))); border-radius: 4px 4px 0 0; max-width: 34px; transform-origin: bottom; transition: height .5s cubic-bezier(.2, .8, .2, 1); width: 80%; }
+.weekdays .best i { background: rgb(var(--v-theme-primary)); }
+.weekdays .best b { font-weight: 700; }
+.split { display: flex; gap: 3px; height: 18px; margin: 18px 0 10px; }
+.split i { animation: widen .6s cubic-bezier(.2, .8, .2, 1) backwards; background: var(--key); border-radius: 4px; flex-basis: 0; min-width: 5px; transform-origin: left; transition: flex-grow .5s cubic-bezier(.2, .8, .2, 1); }
+.is-returning, .is-confirmed { --key: rgb(var(--v-theme-primary)); }
+.is-new, .is-pending { --key: rgb(var(--v-theme-secondary)); }
+.is-shipped { --key: color-mix(in srgb, rgb(var(--v-theme-primary)) 48%, rgb(var(--v-theme-surface))); }
+.has-key { padding-left: 22px; position: relative; }
+.has-key::before { background: var(--key); border-radius: 4px; content: ''; height: 12px; left: 0; position: absolute; top: 6px; width: 12px; }
+.lines > div, .flow button { align-items: center; display: flex; gap: 12px; justify-content: space-between; min-height: 58px; }
+.lines > div + div, .flow button + button, .flow + .lines { border-top: 1px solid rgba(var(--v-theme-on-surface), .1); }
+.lines small, .flow small { color: rgba(var(--v-theme-on-surface), .7); display: block; font-size: .87rem; }
+.lines dd, .flow strong { font-variant-numeric: tabular-nums; font-weight: 700; margin: 0; white-space: nowrap; }
+.lines dt { min-width: 0; }
+.lines a, .ranking-text a { color: rgb(var(--v-theme-primary)); font-weight: 650; text-underline-offset: 3px; }
+.flow button { padding: 0; background: transparent; border: 0; color: inherit; cursor: pointer; font: inherit; text-align: left; width: 100%; }
+.flow button:disabled { cursor: default; opacity: .55; }
+.flow button:focus-visible { outline: 3px solid rgba(var(--v-theme-primary), .4); }
+@keyframes rise { from { transform: scaleY(0); } }
+@keyframes widen { from { transform: scaleX(0); } }
 .month-grid { display: grid; gap: 6px; grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: 16px; }
 .month { background: transparent; border: 0; border-radius: 12px; color: inherit; cursor: pointer; display: grid; font: inherit; gap: 2px; justify-items: center; padding: 10px 2px; transition: background-color .18s ease; }
 .month-track { align-items: flex-end; display: flex; height: 84px; justify-content: center; margin-bottom: 6px; width: 100%; }
@@ -329,13 +395,17 @@ onMounted(async () => {
 .month[aria-pressed="true"] i { background: rgb(var(--v-theme-primary)); }
 .month:focus-visible { outline: 3px solid rgba(var(--v-theme-primary), .4); }
 .ranking { column-gap: 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; padding: 0; }
-.ranking li { align-items: center; display: grid; gap: 8px 16px; grid-template-columns: minmax(0, 1fr) auto; padding: 12px 0; }
+.ranking li { align-items: center; display: grid; gap: 8px 14px; grid-template-columns: 28px minmax(0, 1fr) auto; padding: 12px 0; }
+.ranking-place { color: rgb(var(--v-theme-primary)); font-size: 1.15rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.ranking-text a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking-value { display: grid; justify-items: end; }
+.ranking-value > span { align-items: center; color: rgba(var(--v-theme-on-surface), .7); display: flex; font-size: .9rem; font-variant-numeric: tabular-nums; gap: 10px; }
 .ranking-text { display: grid; min-width: 0; }
 .ranking-text b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ranking-text span { color: rgba(var(--v-theme-on-surface), .7); font-size: .9rem; }
 .ranking strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ranking-track { background: rgba(var(--v-theme-on-surface), .08); border-radius: 3px; grid-column: 1 / -1; height: 6px; overflow: hidden; }
-.ranking-track i { background: rgb(var(--v-theme-primary)); border-radius: 3px; display: block; height: 100%; transition: width .45s cubic-bezier(.2, .8, .2, 1); }
+.ranking-track i { animation: widen .6s cubic-bezier(.2, .8, .2, 1) backwards; transform-origin: left; background: rgb(var(--v-theme-primary)); border-radius: 3px; display: block; height: 100%; transition: width .45s cubic-bezier(.2, .8, .2, 1); }
 .orders { scroll-margin-top: 84px; }
 .orders-search { flex: 0 1 340px; min-width: 240px; }
 .pill-count { font-variant-numeric: tabular-nums; margin-left: 4px; opacity: .72; }
@@ -363,14 +433,16 @@ onMounted(async () => {
   .facts dl > div { align-items: flex-start; flex-direction: column; gap: 0; justify-content: center; }
   .facts dl > div:nth-child(2) { border-top: 0; }
   .facts { flex-grow: 1.5; }
+  .facts dd { justify-content: flex-start; }
+  .insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .insights > :last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 700px) {
-  .hero-top, .side { flex-direction: column; }
-  .readout { width: 100%; }
+  .side { flex-direction: column; }
+
+
+  .insights { grid-template-columns: minmax(0, 1fr); }
   .hero, .block { padding: 20px 16px; }
-  .chart { padding-left: 46px; }
-  .chart-grid { left: 46px; }
-  .bar { padding-inline: 1px; }
   .month-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .ranking { grid-template-columns: minmax(0, 1fr); }
   .period-nav { flex: 1 1 100%; }

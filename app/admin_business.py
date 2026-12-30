@@ -153,6 +153,11 @@ class WarningItem:
 
 
 class AdminStatisticsService:
+    def __init__(self, *, reuse_orders: bool = False) -> None:
+        # Only for an instance that lives for one request: orders are read once and shared by every report.
+        self._reuse_orders = reuse_orders
+        self._loaded_orders: list[Order] | None = None
+
     def _orders_query(self):
         return select(Order).options(selectinload(Order.history), selectinload(Order.items).selectinload(OrderLine.product), selectinload(Order.user), selectinload(Order.created_by_user))
 
@@ -171,7 +176,11 @@ class AdminStatisticsService:
 
     def _all_orders(self, db: Session, *, catalog: str | None = None) -> list[Order]:
         stmt = self._orders_query().order_by(desc(Order.created_at), desc(Order.id))
-        orders = list(db.execute(stmt).scalars().unique().all())
+        orders = self._loaded_orders
+        if orders is None:
+            orders = list(db.execute(stmt).scalars().unique().all())
+            if self._reuse_orders:
+                self._loaded_orders = orders
         if catalog:
             catalog_value = normalize_text(catalog).casefold()
             orders = [order for order in orders if self._order_catalog(order) == catalog_value]
@@ -459,6 +468,134 @@ class AdminStatisticsService:
             catalog=catalog,
             bucket='month',
         )
+
+    def period_trends(self, db: Session, *, scope: str, year: int, month: int, catalog: str | None = None, now: datetime | None = None) -> dict[str, Any]:
+        """Comparisons for a period. While it is still running, earlier periods are cut at the same moment."""
+        now = now or _as_business_time(utcnow()) or utcnow()
+        annual = scope == 'year'
+
+        def bounds(year_value: int, month_value: int) -> tuple[datetime, datetime]:
+            return (datetime(year_value, 1, 1), datetime(year_value + 1, 1, 1)) if annual else _month_bounds(year_value, month_value)
+
+        start, end = bounds(year, month)
+        if annual:
+            previous_year, previous_month = year - 1, month
+        else:
+            previous_year, previous_month = (year - 1, 12) if month == 1 else (year, month - 1)
+        previous_start, previous_end = bounds(previous_year, previous_month)
+        in_progress = start <= now < end
+
+        def same_point(other_year: int, other_month: int, other_end: datetime) -> datetime:
+            if not in_progress:
+                return other_end
+            target_month = now.month if annual else other_month
+            last_day = monthrange(other_year, target_month)[1]
+            if now.day > last_day:
+                return datetime(other_year, target_month, last_day) + timedelta(days=1)
+            return now.replace(year=other_year, month=target_month)
+
+        confirmed_states = {OrderStatus.CONFIRMED.value, OrderStatus.SHIPPED.value}
+        every_order = [(order, _as_business_time(_created_at(order)) or start) for order in self._all_orders(db)]
+        first_purchase: dict[int, datetime] = {}
+        for order, created_at in every_order:
+            if order.order_status in confirmed_states:
+                first_purchase[order.user_id] = min(created_at, first_purchase.get(order.user_id, created_at))
+        scoped = [(order, created_at) for order, created_at in every_order if not catalog or self._order_catalog(order) == catalog]
+        confirmed = [(order, created_at) for order, created_at in scoped if order.order_status in confirmed_states]
+
+        def between(first: datetime, last: datetime) -> list[tuple[Order, datetime]]:
+            return [row for row in confirmed if first <= row[1] < last]
+
+        def totals(rows: list[tuple[Order, datetime]]) -> dict[str, Any]:
+            revenue = sum((_money(order.total) for order, _ in rows), Decimal('0.00'))
+            return {
+                'revenue': revenue,
+                'orders': len(rows),
+                'units': sum(int(order.units or 0) for order, _ in rows),
+                'customers': len({order.user_id for order, _ in rows}),
+                'average': _money(revenue / len(rows)) if rows else Decimal('0.00'),
+            }
+
+        current = between(start, end)
+        comparable = between(previous_start, same_point(previous_year, previous_month, previous_end))
+        size = 12 if annual else monthrange(previous_year, previous_month)[1]
+        previous_buckets = [{'key': key, 'orders': 0, 'units': 0, 'revenue': Decimal('0.00')} for key in range(1, size + 1)]
+        for order, created_at in between(previous_start, previous_end):
+            row = previous_buckets[(created_at.month if annual else created_at.day) - 1]
+            row['orders'] += 1
+            row['units'] += int(order.units or 0)
+            row['revenue'] += _money(order.total)
+
+        year_ago = None
+        if not annual:
+            ago_start, ago_end = _month_bounds(year - 1, month)
+            year_ago = totals(between(ago_start, same_point(year - 1, month, ago_end)))
+
+        current_totals = totals(current)
+        total_days = (end - start).days
+        elapsed_days = (now.date() - start.date()).days + 1 if in_progress else total_days
+        projection = None
+        if in_progress and 5 <= elapsed_days < total_days and current:
+            projection = _money(current_totals['revenue'] / elapsed_days * total_days)
+
+        weekdays = [{'weekday': index, 'orders': 0, 'revenue': Decimal('0.00')} for index in range(7)]
+        customers = {kind: {'customers': set(), 'orders': 0, 'revenue': Decimal('0.00')} for kind in ('new', 'returning')}
+        category_rows = {row.slug: row for row in db.execute(select(Category)).scalars().all()}
+        categories: dict[str, dict[str, Any]] = {}
+        for order, created_at in current:
+            weekdays[created_at.weekday()]['orders'] += 1
+            weekdays[created_at.weekday()]['revenue'] += _money(order.total)
+            group = customers['new' if first_purchase[order.user_id] >= start else 'returning']
+            group['customers'].add(order.user_id)
+            group['orders'] += 1
+            group['revenue'] += _money(order.total)
+            for line in order.items:
+                category = category_rows.get(line.product.category_slug) if line.product is not None else None
+                if category is not None and category.parent_slug in category_rows:
+                    category = category_rows[category.parent_slug]
+                key = category.slug if category is not None else ''
+                entry = categories.setdefault(key, {'slug': key, 'label': category.label if category is not None else 'Sem categoria', 'units': 0, 'revenue': Decimal('0.00')})
+                entry['units'] += int(line.quantity or 0)
+                entry['revenue'] += _money(line.line_total)
+
+        waits = sorted(
+            max(0.0, (confirmed_at - _created_at(order)).total_seconds() / 3600)
+            for order, _ in current if (confirmed_at := _confirmed_at(order)) is not None
+        )
+        middle = len(waits) // 2
+        median_wait = None if not waits else waits[middle] if len(waits) % 2 else (waits[middle - 1] + waits[middle]) / 2
+        largest = max(current, key=lambda row: _money(row[0].total), default=None)
+
+        previous_products: dict[str, int] = {}
+        previous_customers: dict[str, Decimal] = {}
+        for order, _ in comparable:
+            previous_customers[str(order.user_id)] = previous_customers.get(str(order.user_id), Decimal('0.00')) + _money(order.total)
+            for line in order.items:
+                previous_products[line.product_ref] = previous_products.get(line.product_ref, 0) + int(line.quantity or 0)
+        sold_refs = {line.product_ref for order, _ in current for line in order.items}
+        buyers = {str(order.user_id) for order, _ in current}
+
+        return {
+            'in_progress': in_progress,
+            'elapsed_days': elapsed_days,
+            'total_days': total_days,
+            'current_key': (now.month if annual else now.day) if in_progress else None,
+            'current': current_totals,
+            'previous': {'year': previous_year, 'month': None if annual else previous_month, **totals(comparable), 'buckets': previous_buckets},
+            'year_ago': year_ago,
+            'projection': projection,
+            'weekdays': weekdays,
+            'customers': {kind: {**row, 'customers': len(row['customers'])} for kind, row in customers.items()},
+            'categories': sorted(categories.values(), key=lambda row: (-row['revenue'], row['label']))[:8],
+            'median_hours_to_confirm': round(median_wait, 1) if median_wait is not None else None,
+            'largest_order': {
+                'publicNumber': largest[0].public_number or public_order_number(largest[1].year, largest[0].id),
+                'customer': largest[0].customer_company or largest[0].customer_name,
+                'total': _money(largest[0].total),
+            } if largest else None,
+            'previous_products': {ref: units for ref, units in previous_products.items() if ref in sold_refs},
+            'previous_customers': {key: value for key, value in previous_customers.items() if key in buyers},
+        }
 
     def annual_report(self, db: Session, *, year: int, catalog: str | None = None) -> AnnualReportRow:
         detail = self.year_detail(db, year=year, catalog=catalog)

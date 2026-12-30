@@ -7,3 +7,8 @@ export function niceScale(largest, steps = 4) {
   const count = Math.ceil(value / step - 1e-9)
   return { max: step * count, ticks: Array.from({ length: count + 1 }, (_, index) => step * index) }
 }
+
+export function runningTotal(values) {
+  let sum = 0
+  return values.map(value => (sum += Number(value) || 0))
+}
