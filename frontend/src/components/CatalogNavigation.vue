@@ -53,18 +53,18 @@ watch(activeGroup, value => { if (value) opened.value = [value] }, { immediate: 
 
 <style scoped>
 .catalog-navigation { background: transparent; padding: 0; }
-.catalog-group { font-weight: 720; margin: 4px 0; min-height: 46px; }
-.catalog-group :deep(.v-list-item__prepend) { margin-inline-end: 10px; }
-.catalog-group :deep(.v-list-item__prepend > .v-icon) { background: rgba(var(--v-theme-on-surface), .075); border-radius: 9px; height: 30px; opacity: .9; width: 30px; }
+.catalog-group { border-radius: 12px !important; font-weight: 550; margin: 2px 0; min-height: 48px; padding-inline: 14px !important; }
+.catalog-navigation :deep(.v-list-item__spacer) { width: 14px !important; }
+.catalog-group :deep(.v-list-item-title) { font-size: .95rem; }
+.catalog-group :deep(.v-list-item__prepend > .v-icon) { font-size: 22px; opacity: .72; }
 .catalog-group :deep(.v-list-item__append) { gap: 6px; }
 .catalog-group :deep(.v-list-item__append > .v-icon:last-child:not(.catalog-chevron)) { display: none; }
 .catalog-chevron { opacity: .68; }
-.catalog-children { border-left: 1px solid rgba(var(--v-theme-on-surface), .14); margin: 4px 0 10px 22px; padding-left: 8px; }
+.catalog-children { border-left: 1px solid rgba(var(--v-theme-on-surface), .14); margin: 2px 0 8px 24px; padding-left: 10px; }
 .catalog-child { margin: 2px 0; min-height: 40px; padding-inline: 8px !important; }
 .catalog-child :deep(.v-list-item__content) { min-width: 0; }
-.catalog-child :deep(.v-list-item__prepend) { margin-inline-end: 9px; width: 18px; }
 .catalog-child :deep(.v-list-item__prepend .v-icon) { opacity: .56; }
-.catalog-child :deep(.v-list-item-title) { font-size: .8rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catalog-child :deep(.v-list-item-title) { font-size: .9rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .catalog-child-all :deep(.v-list-item-title) { font-weight: 650; }
 .catalog-child.v-list-item--active { font-weight: 700; }
 .catalog-child.v-list-item--active :deep(.v-list-item__prepend .v-icon) { opacity: 1; }
@@ -73,8 +73,8 @@ watch(activeGroup, value => { if (value) opened.value = [value] }, { immediate: 
 .catalog-navigation.is-dark { color: rgba(255, 255, 255, .9); }
 .catalog-navigation.is-dark .catalog-group :deep(.v-list-item__prepend > .v-icon) { background: rgba(255, 255, 255, .1); }
 .catalog-navigation.is-dark .catalog-children { border-left-color: rgba(255, 255, 255, .18); }
-.catalog-navigation.is-embedded :deep(.v-list-item--active) { background: rgba(var(--v-theme-secondary), .16); }
+.catalog-navigation.is-embedded :deep(.v-list-item--active) { background: rgba(var(--v-theme-primary), .1); }
 @media (prefers-reduced-motion: reduce) {
-  .catalog-navigation :deep(*) { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  .catalog-navigation :deep(*) { scroll-behavior: auto !important; transition-duration: 0s !important; }
 }
 </style>

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, errorMessage } from '../services/api'
+import { formatMoney } from '../utils/money'
 import { useAuthStore } from '../stores/auth'
 import { useFeedbackStore } from '../stores/feedback'
 
@@ -39,8 +40,8 @@ const activeCatalogLabel = computed(() => campaignCatalogs.value.find(catalog =>
 const selectedCampaign = computed(() => activeCampaigns.value.find(campaign => campaign.id === selectedCampaignId.value) || null)
 
 const productRoute = product => `/catalogo/${product.catalogSlug === 'interpilhas' ? 'utilidades' : product.catalogSlug}/${product.ref}`
-const money = product => `${Number(product.price || 0).toFixed(product.catalogSlug === 'interpilhas' ? 3 : 2)} €`
-const originalMoney = product => `${Number(product.originalPrice || 0).toFixed(product.catalogSlug === 'interpilhas' ? 3 : 2)} €`
+const money = product => formatMoney(product.price, product.catalogSlug === 'interpilhas' ? 3 : 2)
+const originalMoney = product => formatMoney(product.originalPrice, product.catalogSlug === 'interpilhas' ? 3 : 2)
 const shortDate = value => new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value))
 const campaignPeriod = campaign => {
   if (campaign.startsAt && campaign.endsAt) return `${shortDate(campaign.startsAt)} – ${shortDate(campaign.endsAt)}`

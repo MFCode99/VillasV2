@@ -151,17 +151,11 @@
 .mdi-calendar-check-outline::before {
   content: "\F0C44";
 }
-.mdi-calendar-month-outline::before {
-  content: "\F0E18";
-}
 .mdi-calendar-outline::before {
   content: "\F0B67";
 }
 .mdi-calendar-range::before {
   content: "\F0679";
-}
-.mdi-calendar-today::before {
-  content: "\F00F6";
 }
 .mdi-camera-outline::before {
   content: "\F0D5D";
@@ -577,9 +571,6 @@
 .mdi-radiobox-marked::before {
   content: "\F043E";
 }
-.mdi-receipt-text-check-outline::before {
-  content: "\F1A64";
-}
 .mdi-receipt-text-outline::before {
   content: "\F19DC";
 }
@@ -702,6 +693,9 @@
 }
 .mdi-trending-up::before {
   content: "\F0535";
+}
+.mdi-truck-delivery-outline::before {
+  content: "\F129B";
 }
 .mdi-truck-outline::before {
   content: "\F129D";

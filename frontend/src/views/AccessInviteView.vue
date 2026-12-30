@@ -1,4 +1,5 @@
 <script setup>
+import BrandLogo from '../components/BrandLogo.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, errorMessage } from '../services/api'
@@ -63,7 +64,7 @@ onMounted(inspect)
 <template>
   <main class="invite-page">
     <v-card class="invite-card" elevation="0">
-      <div class="invite-brand"><div><img class="invite-wordmark" :src="'/static/assets/vitor-gouveia-wordmark-white.png?v=20261114-1'" alt="Vitor Gouveia" /><span>Ativação de acesso</span></div></div>
+      <div class="invite-brand"><div><BrandLogo :mark="false" /><span>Ativação de acesso</span></div></div>
       <v-progress-linear v-if="loading" indeterminate color="secondary" />
       <template v-else-if="complete">
         <div class="invite-content text-center">
@@ -96,9 +97,9 @@ onMounted(inspect)
 </template>
 
 <style scoped>
-.invite-page{min-height:100dvh;display:grid;place-items:center;padding:24px;background:linear-gradient(145deg,#eef1f5,#f8f5ee)}
+.invite-page{min-height:100dvh;display:grid;place-items:center;padding:24px;background:rgb(var(--v-theme-background))}
 .invite-card{width:min(100%,520px);overflow:hidden;border:1px solid rgba(23,36,61,.1);border-radius:24px!important;box-shadow:0 24px 70px rgba(23,36,61,.14)!important}
-.invite-brand{display:flex;align-items:center;justify-content:center;padding:22px 28px;background:#17243d;color:#fff}.invite-brand>div{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}.invite-wordmark{display:block;height:auto;width:220px}.invite-brand span{color:#c9d0dd;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase}
-.invite-content{padding:32px 28px}.invite-content h1{font-size:1.8rem;color:#17243d}.invite-expiry{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:22px;color:rgba(var(--v-theme-on-surface),.62);font-size:.82rem;text-align:center}
+.invite-brand{display:flex;align-items:center;justify-content:center;padding:22px 28px;background:#1d4651;color:#fff}.invite-brand>div{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}.invite-brand{--brand-word:230px}.invite-brand span{color:#e6c3ab;font-size:.95rem}
+.invite-content{padding:32px 28px}.invite-content h1{font-size:1.8rem;color:rgb(var(--v-theme-on-surface))}.invite-expiry{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:22px;color:rgba(var(--v-theme-on-surface),.62);font-size:.82rem;text-align:center}
 @media(max-width:599px){.invite-page{padding:0;background:#fff}.invite-card{min-height:100dvh;border:0;border-radius:0!important}.invite-brand{padding:max(20px,env(safe-area-inset-top)) 22px 20px}.invite-content{padding:30px 22px}}
 </style>

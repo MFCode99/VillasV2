@@ -347,7 +347,7 @@ def test_web_app_manifest_and_mobile_icon_are_served(client):
     assert manifest.status_code == 200
     assert manifest.headers['content-type'].startswith('application/manifest+json')
     assert manifest.json()['name'] == 'Vitor Gouveia'
-    assert manifest.json()['icons'][0]['src'] == '/icons/vitor-gouveia-app-192.png?v=20261114-2'
+    assert manifest.json()['icons'][0]['src'] == '/icons/vitor-gouveia-app-192.png?v=20261230-1'
     assert manifest.headers['cache-control'] == 'public, max-age=300, must-revalidate'
 
     favicon = client.get('/static/assets/vitor-gouveia-favicon.png')
@@ -377,7 +377,7 @@ def test_web_app_manifest_and_mobile_icon_are_served(client):
 def test_developer_can_configure_global_site_theme(client):
     initial = client.get('/api/v1/site/theme')
     assert initial.status_code == 200
-    assert initial.json()['theme']['background'] == '#f7f5ef'
+    assert initial.json()['theme']['background'] == '#f3f5f4'
 
     admin_login, _ = _api_login(client, 'admin')
     payload = {

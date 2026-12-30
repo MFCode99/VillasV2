@@ -59,7 +59,7 @@ cloudflare_service = CloudflareService(zone_name=settings.cloudflare_zone_name, 
 _email_health_cache: dict[str, Any] = {'checkedAt': 0.0, 'ok': False, 'durationMs': None}
 SITE_THEME_SETTING_KEY = 'appearance.theme'
 DEFAULT_SITE_THEME = {
-    'preset': 'classic',
+    'preset': 'atlantic',
     'adminCanView': False,
     'modeEnabled': True,
     'mode': 'light',
@@ -80,16 +80,16 @@ DEFAULT_SITE_THEME = {
     'contrast': 'standard',
     'tableStyleEnabled': True,
     'tableStyle': 'clean',
-    'primary': '#17243d',
-    'secondary': '#b58c42',
-    'accent': '#5271a5',
-    'background': '#f7f5ef',
-    'surface': '#fffdf8',
-    'darkPrimary': '#29466f',
-    'darkSecondary': '#d2ad62',
-    'darkAccent': '#7394c1',
-    'darkBackground': '#0f1726',
-    'darkSurface': '#172236',
+    'primary': '#1d4651',
+    'secondary': '#a65f37',
+    'accent': '#5f8791',
+    'background': '#f3f5f4',
+    'surface': '#ffffff',
+    'darkPrimary': '#7fb5c0',
+    'darkSecondary': '#dba07c',
+    'darkAccent': '#8db4bd',
+    'darkBackground': '#0f1a1d',
+    'darkSurface': '#172529',
 }
 THEME_COLOR_KEYS = ('primary', 'secondary', 'accent', 'background', 'surface', 'darkPrimary', 'darkSecondary', 'darkAccent', 'darkBackground', 'darkSurface')
 THEME_BOOLEAN_KEYS = ('adminCanView', 'modeEnabled', 'colorsEnabled', 'densityEnabled', 'cornersEnabled', 'shadowsEnabled', 'textSizeEnabled', 'contentWidthEnabled', 'motionEnabled', 'contrastEnabled', 'tableStyleEnabled')

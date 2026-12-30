@@ -27,7 +27,8 @@ export default createVuetify({
     VBtn: { rounded: 'lg', elevation: 0 },
     VCard: { rounded: 'xl', elevation: 0 },
     VTextField: { variant: 'outlined', density: 'comfortable', color: 'primary' },
-    VSelect: { variant: 'outlined', density: 'comfortable', color: 'primary' },
+    VSelect: { variant: 'outlined', density: 'comfortable', color: 'primary', menuIcon: 'mdi-chevron-down' },
+    VAutocomplete: { variant: 'outlined', density: 'comfortable', color: 'primary', menuIcon: 'mdi-chevron-down' },
     VTextarea: { variant: 'outlined', density: 'comfortable', color: 'primary' },
     VDialog: { maxWidth: 720 }
   }

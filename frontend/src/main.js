@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import '@fontsource-variable/figtree/wght.css'
 import App from './App.vue'
 import router from './router'
 import vuetify from './plugins/vuetify'

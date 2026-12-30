@@ -1,13 +1,13 @@
 const lightColors = {
-  primary: '#17243d', secondary: '#b58c42', accent: '#5271a5', background: '#f7f5ef', surface: '#fffdf8'
+  primary: '#1d4651', secondary: '#a65f37', accent: '#5f8791', background: '#f3f5f4', surface: '#ffffff'
 }
 
 const darkColors = {
-  darkPrimary: '#29466f', darkSecondary: '#d2ad62', darkAccent: '#7394c1', darkBackground: '#0f1726', darkSurface: '#172236'
+  darkPrimary: '#7fb5c0', darkSecondary: '#dba07c', darkAccent: '#8db4bd', darkBackground: '#0f1a1d', darkSurface: '#172529'
 }
 
 export const defaultSiteTheme = Object.freeze({
-  preset: 'classic', adminCanView: false,
+  preset: 'atlantic', adminCanView: false,
   modeEnabled: true, mode: 'light',
   colorsEnabled: true,
   densityEnabled: true, density: 'comfortable',
@@ -22,7 +22,11 @@ export const defaultSiteTheme = Object.freeze({
 })
 
 export const siteThemePresets = Object.freeze([
-  { key: 'classic', name: 'Clássico', description: 'Azul-marinho, dourado e branco-pastel.', colors: { ...lightColors, ...darkColors } },
+  { key: 'atlantic', name: 'Atlântico', description: 'Petróleo profundo, cobre e branco limpo.', colors: { ...lightColors, ...darkColors } },
+  {
+    key: 'classic', name: 'Clássico', description: 'Azul-marinho, dourado e branco-pastel.',
+    colors: { primary: '#17243d', secondary: '#b58c42', accent: '#5271a5', background: '#f7f5ef', surface: '#fffdf8', darkPrimary: '#29466f', darkSecondary: '#d2ad62', darkAccent: '#7394c1', darkBackground: '#0f1726', darkSurface: '#172236' }
+  },
   {
     key: 'ocean', name: 'Oceano', description: 'Azul profundo com apontamentos verde-água.',
     colors: { primary: '#17324d', secondary: '#4f9b91', accent: '#4c78a8', background: '#f3f7f6', surface: '#fcfefd', darkPrimary: '#28557a', darkSecondary: '#65b7ad', darkAccent: '#79a4d0', darkBackground: '#0d1923', darkSurface: '#152735' }
@@ -59,7 +63,7 @@ function contrastText(hex) {
   const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
   const luminance = channels.map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
     .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0)
-  return luminance > .46 ? '#17243d' : '#ffffff'
+  return luminance > .22 ? '#17262b' : '#ffffff'
 }
 
 function prefersDark() {

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { api, errorMessage } from '../services/api'
+import { formatMoney } from '../utils/money'
 import { useFeedbackStore } from '../stores/feedback'
 
 const feedback = useFeedbackStore()
@@ -24,7 +25,7 @@ const clientOptions = computed(() => clients.value.map(client => ({ title: `${cl
 const selectedClientCount = computed(() => clients.value.filter(client => groupForm.user_ids.includes(client.id)).length)
 const allClientsSelected = computed(() => clients.value.length > 0 && selectedClientCount.value === clients.value.length)
 const previewImageUrl = computed(() => selectedImageUrl.value || (!form.remove_image ? currentImageUrl.value : ''))
-const productPrice = product => `${Number(product.price || 0).toFixed(product.catalogSlug === 'interpilhas' ? 3 : 2)} €`
+const productPrice = product => formatMoney(product.price, product.catalogSlug === 'interpilhas' ? 3 : 2)
 
 function localDate(value) { if (!value) return ''; const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }
 function resetForm() { Object.assign(form, { title: '', description: '', show_text: true, convert_to_png: false, active: false, starts_at: '', ends_at: '', sort_order: 0, product_refs: [], group_ids: [], discount_type: 'none', discount_value: '0', promotional_prices: {}, image: null, remove_image: false }); editingId.value = null; currentImageUrl.value = ''; productSearch.value = '' }
@@ -109,7 +110,7 @@ onMounted(load)
                 <div class="campaign-title-line">
                   <h2>{{ campaign.title }}</h2>
                   <v-chip size="small" :color="campaign.currentlyActive ? 'success' : campaign.active ? 'warning' : 'grey'" variant="tonal">{{ campaign.currentlyActive ? 'Em destaque' : campaign.active ? 'Agendada' : 'Inativa' }}</v-chip>
-                  <v-chip v-if="campaign.discountType !== 'none'" size="small" color="error" variant="tonal">{{ campaign.discountType === 'percentage' ? `-${Number(campaign.discountValue)}%` : `-${Number(campaign.discountValue).toFixed(2)} €` }}</v-chip>
+                  <v-chip v-if="campaign.discountType !== 'none'" size="small" color="error" variant="tonal">{{ campaign.discountType === 'percentage' ? `-${Number(campaign.discountValue)}%` : `-${formatMoney(campaign.discountValue)}` }}</v-chip>
                 </div>
                 <p v-if="campaign.description" class="campaign-description">{{ campaign.description }}</p>
                 <div class="campaign-meta">

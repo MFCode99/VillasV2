@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, errorMessage } from '../services/api'
+import { formatMoney } from '../utils/money'
 import { useAuthStore } from '../stores/auth'
 import { useFeedbackStore } from '../stores/feedback'
 import IconPicker from '../components/IconPicker.vue'
@@ -75,7 +76,7 @@ onMounted(load)
         <v-card class="soft-card catalog-card pa-5">
           <div class="d-flex align-start ga-4"><v-avatar color="primary" variant="tonal" size="52"><v-icon size="28">{{ catalog.icon }}</v-icon></v-avatar><div class="flex-grow-1 min-width-0"><div class="d-flex align-center flex-wrap ga-2"><h2 class="text-h6 font-weight-bold">{{ catalog.label }}</h2><v-chip size="x-small" :color="catalog.active ? 'success' : 'grey'" variant="tonal">{{ catalog.active ? 'Ativo' : 'Inativo' }}</v-chip></div><div class="text-caption text-medium-emphasis">{{ catalog.slug }}</div></div><v-btn icon="mdi-pencil-outline" variant="text" aria-label="Editar catálogo" @click="openEdit(catalog)" /></div>
           <p class="text-body-2 text-medium-emphasis my-4 catalog-description">{{ catalog.description || 'Sem descrição.' }}</p>
-          <div class="catalog-metrics"><div><strong>{{ catalog.productCount }}</strong><span>produtos</span></div><div><strong>{{ catalog.categoryCount }}</strong><span>categorias</span></div><div><strong>{{ Number(catalog.minimumTotal).toFixed(2) }} €</strong><span>mínimo</span></div></div>
+          <div class="catalog-metrics"><div><strong>{{ catalog.productCount }}</strong><span>produtos</span></div><div><strong>{{ catalog.categoryCount }}</strong><span>categorias</span></div><div><strong>{{ formatMoney(catalog.minimumTotal) }}</strong><span>mínimo</span></div></div>
           <div class="d-flex flex-wrap ga-2 mt-5"><v-btn color="primary" variant="tonal" prepend-icon="mdi-database-import-outline" @click="importProducts(catalog)">Importar Excel</v-btn><v-btn :to="`/catalogo/${catalog.slug === 'interpilhas' ? 'utilidades' : catalog.slug}`" variant="text" prepend-icon="mdi-open-in-new">Abrir</v-btn><v-btn v-if="!['villas', 'interpilhas'].includes(catalog.slug)" color="error" variant="text" prepend-icon="mdi-delete-outline" @click="remove(catalog)">Eliminar</v-btn></div>
         </v-card>
       </v-col>

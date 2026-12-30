@@ -292,7 +292,7 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
           <v-card-text class="d-flex flex-column flex-grow-1">
             <div class="d-flex align-center justify-space-between ga-2 mb-1"><div class="text-caption text-medium-emphasis">{{ $displayRef(product.ref) }} · {{ product.categoryLabel }}</div><v-chip v-if="product.brand" size="x-small" variant="tonal" color="primary">{{ product.brand }}</v-chip></div>
             <router-link :to="productPath(product)" class="catalog-product-name text-subtitle-1 font-weight-bold mt-1">{{ product.name }}</router-link>
-            <div class="d-flex justify-space-between align-end mt-3 mb-3">
+            <div class="d-flex flex-wrap justify-space-between align-end ga-2 mt-3 mb-3">
               <v-chip v-if="!isInterpilhas" size="small" variant="tonal" :prepend-icon="seasonMeta(product.season).icon">{{ seasonMeta(product.season).label }}</v-chip>
               <span v-else class="text-caption text-medium-emphasis">{{ product.family || product.type }}</span>
               <span class="price-stack text-right">
@@ -395,7 +395,7 @@ onMounted(() => { load(); cart.load(catalogSlug.value).catch(() => {}) })
 .quick-quantities { display: flex; flex-wrap: wrap; gap: 8px; }
 .quick-quantities :deep(.v-btn) { min-height: 44px; min-width: 70px; }
 .price-number { font-variant-numeric: tabular-nums; }
-.price-stack { align-items: flex-end; display: inline-flex; flex-direction: column; line-height: 1.15; }
+.price-stack { align-items: flex-end; flex-shrink: 0; margin-left: auto; white-space: nowrap; display: inline-flex; flex-direction: column; line-height: 1.15; }
 .original-price { color: rgba(var(--v-theme-on-surface), .52); font-variant-numeric: tabular-nums; text-decoration: line-through; }
 .eco-price { color: rgba(var(--v-theme-on-surface), .55); font-size: .72rem; font-variant-numeric: tabular-nums; font-weight: 500; margin-top: 4px; white-space: nowrap; }
 </style>

@@ -48,7 +48,8 @@ export default defineConfig({
     }),
   ],
   base: '/',
-  build: { outDir: 'dist', emptyOutDir: true },
+  // Fonts stay as files: the site's CSP blocks data: fonts.
+  build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: file => (file.endsWith('.woff2') ? false : undefined) },
   test: { environment: 'jsdom', globals: true },
   server: {
     port: 5173,

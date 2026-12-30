@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, errorMessage } from '../services/api'
+import { formatMoney } from '../utils/money'
 import { useFeedbackStore } from '../stores/feedback'
 
 const feedback = useFeedbackStore()
@@ -217,7 +218,7 @@ onMounted(() => Promise.all([loadCatalogs(), loadHistory()]))
         </div>
         <v-table density="comfortable" class="import-table">
           <thead><tr><th>{{ preview.sourceType === 'pdf' ? 'Página' : 'Linha' }}</th><th>Estado</th><th>Referência</th><th>Produto</th><th>Categoria</th><th class="text-right">Preço</th><th>Quantidades</th></tr></thead>
-          <tbody><tr v-for="row in preview.rows.slice(0, 150)" :key="`${row.sourceRow}-${row.payload.ref}`"><td>{{ row.sourceRow }}</td><td><v-chip size="x-small" :color="row.status === 'create' ? 'success' : 'info'" variant="tonal">{{ row.status === 'create' ? 'Novo' : 'Atualizar' }}</v-chip></td><td class="font-weight-bold">{{ row.payload.ref }}</td><td>{{ row.payload.name }}</td><td>{{ row.categoryLabel || 'Sem categoria' }}</td><td class="text-right">{{ Number(row.payload.price).toFixed(row.payload.catalog_slug === 'interpilhas' ? 3 : 2) }} €</td><td>{{ row.payload.quick_quantities?.length ? row.payload.quick_quantities.join(' · ') : '—' }}</td></tr></tbody>
+          <tbody><tr v-for="row in preview.rows.slice(0, 150)" :key="`${row.sourceRow}-${row.payload.ref}`"><td>{{ row.sourceRow }}</td><td><v-chip size="x-small" :color="row.status === 'create' ? 'success' : 'info'" variant="tonal">{{ row.status === 'create' ? 'Novo' : 'Atualizar' }}</v-chip></td><td class="font-weight-bold">{{ row.payload.ref }}</td><td>{{ row.payload.name }}</td><td>{{ row.categoryLabel || 'Sem categoria' }}</td><td class="text-right">{{ formatMoney(row.payload.price, row.payload.catalog_slug === 'interpilhas' ? 3 : 2) }}</td><td>{{ row.payload.quick_quantities?.length ? row.payload.quick_quantities.join(' · ') : '—' }}</td></tr></tbody>
         </v-table>
         <div v-if="preview.rows.length > 150" class="text-center text-caption text-medium-emphasis pa-4">A mostrar as primeiras 150 linhas. Todas serão importadas.</div>
       </v-card>

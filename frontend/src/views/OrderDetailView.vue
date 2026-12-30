@@ -2,6 +2,7 @@
 import { markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, errorMessage } from '../services/api'
+import { formatMoney } from '../utils/money'
 import { useAuthStore } from '../stores/auth'
 import { useFeedbackStore } from '../stores/feedback'
 import { useCartStore } from '../stores/cart'
@@ -59,7 +60,7 @@ let previewRequest = 0
 let activePdfTask = null
 let pdfModulePromise = null
 
-const money = value => `${Number(value || 0).toFixed(2)} €`
+const money = value => formatMoney(value)
 
 async function load() {
   try {
@@ -288,8 +289,8 @@ onBeforeUnmount(() => {
     <v-btn :to="auth.isAdmin ? '/admin/encomendas' : '/encomendas'" variant="text" prepend-icon="mdi-arrow-left" class="mb-4">Voltar</v-btn>
     <v-skeleton-loader v-if="!data" type="article, table" />
     <template v-else>
-      <div class="page-head">
-        <div><h1>{{ data.order.publicNumber }}</h1><p>Criada em {{ new Date(data.order.createdAt).toLocaleString('pt-PT') }}</p></div>
+      <div class="page-head flex-wrap">
+        <div class="text-no-wrap"><h1>{{ data.order.publicNumber }}</h1><p>Criada em {{ new Date(data.order.createdAt).toLocaleString('pt-PT') }}</p></div>
         <div class="d-flex flex-wrap ga-2">
           <v-btn v-if="!auth.isAdmin" color="primary" prepend-icon="mdi-cart-arrow-down" :loading="repeating" @click="repeatOrder">Repetir encomenda</v-btn>
           <v-btn :href="data.order.pdfUrl" target="_blank" variant="tonal" prepend-icon="mdi-currency-eur">PDF com preços</v-btn>

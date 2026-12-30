@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import ProductPreviewDialog from '../components/ProductPreviewDialog.vue'
 import { api, errorMessage } from '../services/api'
+import { formatMoney } from '../utils/money'
 import { useFeedbackStore } from '../stores/feedback'
 
 const feedback = useFeedbackStore()
@@ -20,7 +21,7 @@ const form = reactive(emptyForm())
 function emptyForm() {
   return { ref: '', catalog_slug: 'villas', name: '', product_type: '', category_slug: null, brand: '', family: '', ean: '', price: '0.00', price_base: null, eco_value: '0.00', pvp: null, case_inner: null, case_outer: null, colors: [], sizes: [], season: 'ambos', quantity_step: 12, quick_quantities: [], sort_order: 0, active: true, manual_active: true, gift_only: false, description: '' }
 }
-function productPrice(product) { return Number(product.price || 0).toFixed(product.catalogSlug === 'interpilhas' ? 3 : 2) }
+function productPrice(product) { return formatMoney(product.price, product.catalogSlug === 'interpilhas' ? 3 : 2) }
 function openPreview(product) { previewProduct.value = product; previewOpen.value = true }
 const isInterpilhasForm = computed(() => form.catalog_slug === 'interpilhas')
 const catalogOptions = computed(() => data.value.catalogs.map(item => ({ title: item.label, value: item.slug })))
@@ -140,8 +141,8 @@ onMounted(load)
     <div class="page-head"><div><h1>Produtos</h1><p>{{ data.counts.totalProducts || 0 }} produtos · {{ data.counts.activeProducts || 0 }} ativos</p></div><v-btn color="primary" prepend-icon="mdi-plus" @click="open()">Novo produto</v-btn></div>
     <v-card class="soft-card pa-4 mb-5">
       <v-row density="compact">
-        <v-col cols="12" md="8"><v-text-field v-model="q" hide-details clearable prepend-inner-icon="mdi-magnify" label="Pesquisar referência, produto, marca ou EAN" /></v-col>
-        <v-col cols="12" md="4"><v-select v-model="catalogFilter" hide-details label="Catálogo" :items="[{ title: 'Todos os catálogos', value: 'all' }, ...catalogOptions]" /></v-col>
+        <v-col cols="12" sm="8"><v-text-field v-model="q" hide-details clearable prepend-inner-icon="mdi-magnify" label="Pesquisar referência, produto, marca ou EAN" /></v-col>
+        <v-col cols="12" sm="4"><v-select v-model="catalogFilter" hide-details label="Catálogo" :items="[{ title: 'Todos os catálogos', value: 'all' }, ...catalogOptions]" /></v-col>
       </v-row>
     </v-card>
 
@@ -150,17 +151,17 @@ onMounted(load)
         <thead><tr>
           <th class="cursor-pointer" @click="sortBy('product')">Produto <v-icon size="14">{{ sortKey === 'product' ? (sortDesc ? 'mdi-arrow-down' : 'mdi-arrow-up') : 'mdi-swap-vertical' }}</v-icon></th>
           <th class="cursor-pointer" @click="sortBy('catalog')">Catálogo <v-icon size="14">{{ sortKey === 'catalog' ? (sortDesc ? 'mdi-arrow-down' : 'mdi-arrow-up') : 'mdi-swap-vertical' }}</v-icon></th>
-          <th class="cursor-pointer" @click="sortBy('category')">Categoria / marca <v-icon size="14">{{ sortKey === 'category' ? (sortDesc ? 'mdi-arrow-down' : 'mdi-arrow-up') : 'mdi-swap-vertical' }}</v-icon></th>
+          <th class="cursor-pointer wide-only" @click="sortBy('category')">Categoria / marca <v-icon size="14">{{ sortKey === 'category' ? (sortDesc ? 'mdi-arrow-down' : 'mdi-arrow-up') : 'mdi-swap-vertical' }}</v-icon></th>
           <th class="text-right cursor-pointer" @click="sortBy('price')">Preço s/ IVA <v-icon size="14">{{ sortKey === 'price' ? (sortDesc ? 'mdi-arrow-down' : 'mdi-arrow-up') : 'mdi-swap-vertical' }}</v-icon></th>
           <th class="text-right cursor-pointer" @click="sortBy('pvp')">PVP <v-icon size="14">{{ sortKey === 'pvp' ? (sortDesc ? 'mdi-arrow-down' : 'mdi-arrow-up') : 'mdi-swap-vertical' }}</v-icon></th>
           <th class="text-center cursor-pointer" @click="sortBy('active')">Ativo <v-icon size="14">{{ sortKey === 'active' ? (sortDesc ? 'mdi-arrow-down' : 'mdi-arrow-up') : 'mdi-swap-vertical' }}</v-icon></th><th></th>
         </tr></thead>
         <tbody><tr v-for="product in products" :key="product.ref" :class="{ 'opacity-60': !product.active || !product.categoryActive }">
-          <td><div class="d-flex align-center ga-3"><v-avatar rounded="lg" color="grey-lighten-3"><v-img v-if="product.imageUrl" :src="product.imageUrl" /><v-icon v-else>mdi-package-variant</v-icon></v-avatar><div><b>{{ product.name }}</b><div class="text-caption">{{ $displayRef(product.ref) }} · {{ product.type }}</div><v-chip v-if="product.giftOnly" size="x-small" color="success" variant="tonal" prepend-icon="mdi-gift-outline" class="mt-1">Apenas oferta</v-chip></div></div></td>
+          <td><div class="d-flex align-center ga-3"><v-avatar rounded="lg" color="grey-lighten-3"><v-img v-if="product.imageUrl" :src="product.imageUrl" /><v-icon v-else>mdi-package-variant</v-icon></v-avatar><div><b>{{ product.name }}</b><div class="text-caption">{{ $displayRef(product.ref) }} · {{ product.type }}</div><div class="text-caption text-medium-emphasis narrow-only">{{ [product.categoryParentLabel, product.categoryLabel].filter(Boolean).join(' › ') || 'Sem categoria' }}</div><v-chip v-if="product.giftOnly" size="x-small" color="success" variant="tonal" prepend-icon="mdi-gift-outline" class="mt-1">Apenas oferta</v-chip></div></div></td>
           <td><v-chip size="small" variant="tonal" :color="product.catalogSlug === 'interpilhas' ? 'info' : 'primary'">{{ product.catalogLabel }}</v-chip></td>
-          <td><div>{{ [product.categoryParentLabel, product.categoryLabel].filter(Boolean).join(' › ') || 'Sem categoria' }}</div><div v-if="product.brand" class="text-caption text-medium-emphasis">{{ product.brand }}<span v-if="product.family"> · {{ product.family }}</span></div><v-chip v-if="!product.categoryActive" size="x-small" color="error" class="mt-1">Categoria off</v-chip></td>
-          <td class="text-right font-weight-bold price-number">{{ productPrice(product) }} €</td>
-          <td class="text-right price-number">{{ product.pvp == null ? '—' : `${Number(product.pvp).toFixed(2)} €` }}</td>
+          <td class="wide-only"><div>{{ [product.categoryParentLabel, product.categoryLabel].filter(Boolean).join(' › ') || 'Sem categoria' }}</div><div v-if="product.brand" class="text-caption text-medium-emphasis">{{ product.brand }}<span v-if="product.family"> · {{ product.family }}</span></div><v-chip v-if="!product.categoryActive" size="x-small" color="error" class="mt-1">Categoria off</v-chip></td>
+          <td class="text-right font-weight-bold price-number">{{ productPrice(product) }}</td>
+          <td class="text-right price-number">{{ product.pvp == null ? '—' : formatMoney(product.pvp) }}</td>
           <td class="text-center"><v-switch :model-value="product.active" :disabled="!product.categoryActive && product.active" :aria-label="`${product.active ? 'Desativar' : 'Ativar'} ${product.name}`" hide-details color="success" class="d-inline-flex" @update:model-value="toggle(product)" /></td>
           <td class="text-no-wrap"><v-btn icon="mdi-eye-outline" variant="text" :aria-label="`Pré-visualizar ${product.name}`" @click="openPreview(product)" /><v-btn icon="mdi-pencil-outline" variant="text" :aria-label="`Editar ${product.name}`" @click="open(product)" /><v-btn icon="mdi-delete-outline" variant="text" color="error" :aria-label="`Eliminar ${product.name}`" @click="remove(product)" /></td>
         </tr></tbody>

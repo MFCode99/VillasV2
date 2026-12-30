@@ -1,0 +1,1 @@
+function e(e,t=2){return`${new Intl.NumberFormat(`pt-PT`,{minimumFractionDigits:t,maximumFractionDigits:t,useGrouping:`always`}).format(Number(e||0)).replace(/\s/g,`\xA0`)}\u00a0€`}export{e as t};
